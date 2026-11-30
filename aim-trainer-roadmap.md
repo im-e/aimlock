@@ -1,467 +1,273 @@
-# DX12 Aim Trainer: Roadmap
+# Aimlock: Roadmap v2 (requirements-first)
 
-Three scenarios (B180, Controlsphere, voxTargetSwitch), each with a 60 s timer, a score and a results screen, built on my own DX12 engine. Hand-in is roughly two weeks from 26 Nov (around 10 Dec).
+**Deadline: Monday 14 Dec 2026** (Tabula, WM9M2 Game and Engine Development). Written 30 Nov, so 15 days including today.
 
-The order is chosen so there's always **something I could hand in**, and each graphics feature builds on the one before it.
+v1 was planned around making a polished aim trainer. Most of the marks (85/100) are for a fixed list of technologies, and the brief says game design isn't marked. v2 keeps the aim trainer and changes **where it happens**. Each scenario gets its own data-driven level, and between them the three levels cover every item on the checklist.
 
----
-
-## Progress log
-
-**27 Nov**
-- ImGui removed completely: `DebugUI`, the ImGui sources, the WndProc hook, the vcxproj entries and `imgui.ini`
-- Camera cut down to what an aim trainer needs: fixed position, mouse look only. Walking, sprinting and flying are gone
-- Sensitivity now uses CS/Apex units (0.022°/count), FOV is horizontal degrees (default 103) converted to vertical
-- Test models (bunny, T-Rex, trees) removed from the scene. Placeholder room is a floor and back wall from the cube
-- Procedural unit sphere (`Mesh::createSphere`) for targets
-- Per-vertex colour dropped from `Vertex` (the shader never read it)
-- Input: `keysPressed` (edge, ignores key repeat), `leftClicks` counter, `focused` flag
-- **Game state machine started** (`Game`, `GameState`): Main menu → Countdown → Playing → Results, plus Paused. One placeholder target with hitscan (`MathUtils::raySphere`), kills/accuracy, in-memory best score. Until the UI renderer exists the window title shows the current screen
-- Comments and code tidied
-
-**27 Nov (afternoon)**
-- `Scenario` base class (`start`, `update(dt, AimInput)`, `getDrawList`, `score`, `accuracy`, `statsText`). `Game` owns the timer, countdown, pausing and saving, scenarios only own their targets and scoring
-- **Controlsphere** done: one sphere circling 360° around the player, random speed/direction/distance changes eased in, gravity hops. Score = time on target × 100 (6000 perfect, checked with a perfect-tracking test), accuracy = on target / time firing. The sphere lights up while tracked. Hits are tested against last frame's position, since that's what the player saw
-- New states: **ScenarioSelect** between MainMenu and Countdown, **Settings** (from the main menu or pause), **Leaderboard** (from scenario select or results)
-- **DPI + cm/360**: yaw presets (CS2/Apex 0.022, Valorant 0.07, Overwatch 2 0.0066), sens, DPI and FOV, saved to `settings.txt`. DPI only feeds the cm/360 readout, the turning itself still works in raw counts
-- **Scores**: every run appended to `scores.txt` (scenario, score, accuracy, cm/360, date). Leaderboard = top 10 per scenario from that history; results show your rank and "new best". Full board printed to the Output window until the UI can draw it
-- The old placeholder click target is gone, B180 replaces it
+> **AI rules for this assignment:** only _AI Planning_ is allowed. This document is planning and research. It deliberately contains no C++ or HLSL to copy. Write every implementation yourself, keep your own notes on how you refined these ideas, and disclose AI planning use in the report. Don't include this file in the submission (it's also in the repo root, so delete it there or add it to `.gitignore` before you hand in).
 
 ---
 
-## Where the engine is now
+## 1. Requirements matrix
 
-| Have | Missing (and what needs it) |
-|---|---|
-| Device, swapchain, double buffering, fences | **Descriptor tables + samplers** in the root signature. Textures, the font atlas, shadows, skybox and post-processing all depend on this |
-| Root CBVs (b0 VS, b1 PS) with reflection + ring buffer | **One shared shader-visible heap**, owned by Core |
-| PSO manager (fixed state: cull back, depth on, no blend) | **Configurable PSO state**: depth func/write, cull, blend, RT format, sample count, depth bias |
-| sRGB backbuffer (gamma-correct) | **Off-screen render targets**: only drawing to the backbuffer right now |
-| GEM loading, submeshes, procedural sphere, Blinn-Phong | **UV + tangent in `Vertex`**. GEM already provides `tangent` (Vec4) and `u`, `v` |
-| Raw mouse input, click counter, key edges, cursor pixels | **Own UI renderer** (quads + font atlas + widgets) |
-| State machine (menu, select, settings, leaderboard, countdown, play, pause, results) | B180 and voxTargetSwitch |
-| Scenario base class, Controlsphere, scores.txt leaderboard, settings.txt, cm/360 | Leaderboard/settings drawn with the UI instead of the title bar |
-| | `Present(1, 0)` = vsync on. Aim trainers want low latency, so add a toggle |
+Every row needs code, a screenshot and a report section. Tick them off here as they're done.
 
-Skeletal animation and tessellation were on the Todo, but an aim trainer has no use for them. **Dropped.** Instancing and the skybox stay.
-
----
-
-## Schedule
-
-| Days | Phase | Done means |
+|Brief requirement|Where it appears|How|
 |---|---|---|
-| 1–2 | **0. Engine foundation** | A textured cube renders through an off-screen target and a fullscreen pass. ~~ImGui removed~~ ✅ |
-| 3 | **1. UI system** | Text, panels and working buttons/sliders drawn with my own renderer |
-| 4–5 | **2. Game skeleton + B180** | Menu → B180 → 60 s → results, with HUD and saved best. *A complete game I could submit.* (state machine started early, see log) |
-| 6 | **3. Controlsphere + voxTS** | All three scenarios playable |
-| 7 | **4a. Room: textures, normal maps, mips, anisotropic filtering** | Grid room that doesn't shimmer |
-| 8–9 | **4b. Shadow mapping (PCF)** | Targets cast soft shadows on the floor |
-| 10 | **4c. HDR, tonemapping, bloom** | Targets glow |
-| 11 | **4d. MSAA + skybox** | Clean edges on small, distant targets; 360° environment |
-| 12 | **4e. Hit particles (instancing + additive blend)** | Burst on every kill |
-| — | **4f. Stretch: kerned text / batched UI / PBR / GPU timings / debug views** | Only if ahead |
-| 13–14 | **Freeze** | No new features. Bugs, tuning, video, write-up, screenshots |
+|Textured, lit 3D levels|All three levels|Albedo textures, Blinn-Phong, directional light from the level file|
+|Data-driven level loading (custom format)|All three levels + scenarios|`.lvl` and `.scn` text files, parsed at load. Nothing about a level is hard-coded|
+|Opaque meshes|All levels|GEM props (crates, pillars, rocks) and box geometry|
+|Alpha-tested meshes|Clearing (and Courtyard edges)|Grass cards and leaf cards, discarded in the PS below an alpha threshold|
+|Vertex shader animation|Clearing, Gym|Wind sway on grass and trees, flags or banners waving|
+|Instancing|Clearing, Gym backdrop|Trees and grass drawn with one instanced draw per mesh|
+|FPS camera, keyboard + mouse|All levels|Mouse aims, WASD strafes inside a movement area the level defines|
+|Animated characters + animation controller, interacting with the player|Courtyard|Skinned bot targets with an Idle / Strafe / Hit / Death state machine. They react to being shot|
+|AABB/OBB collision detection + response|Gym, Courtyard|Targets bounce off solid boxes. Player movement slides along walls. Bot hitboxes. **Confirm with the lecturer what counts**|
+|Normal mapping|All levels|Tangent-space normal maps on floors, walls and props|
+|One effect from lectures|All levels|Skybox (required). Hit particles if time allows|
 
-**If I fall behind, cut in this order:** PBR → particles → skybox → MSAA. Don't cut shadows, bloom or the UI: shadows and bloom make the biggest visual difference, and the UI is now explicitly something the lecturer marks.
+**Not on the list, so these are stretch only:** shadows, HDR/bloom, MSAA, PBR, a fancy UI. The custom UI only gets a minimal version (§6) because it's needed to make the game usable, and the lecturer suggested it may earn credit.
 
----
+### Questions for the lecturer (ask this week)
 
-## Phase 0: Engine foundation (days 1–2)
-
-### 0.1 One shared descriptor heap ✅ ImGui removed
-
-You can only bind **one** shader-visible CBV/SRV/UAV heap at a time. With ImGui gone, Core owns it.
-
-1. Create the heap in `Core` (e.g. 1024 slots) with a free-list allocator: `allocate(count)` returns a **contiguous** block, plus `free`. (The old `DebugUI.cpp` had a free list that's a decent starting point — it's in git history.)
-2. ~~Remove ImGui~~ Done 27 Nov. Values that were on ImGui sliders (light direction, ambient) are hard-coded in `main.cpp`'s `Lighting` struct until the UI system gives sliders back.
-3. In `beginFrame`, call `SetDescriptorHeaps` **once**, before any draw.
-
-Each **material** allocates a block of 4 slots (albedo, normal, rmax, spare) and writes its SRVs straight into those slots with `CreateShaderResourceView`. Its textures are then contiguous, so one table binding per draw covers all of them. The font atlas is just another texture with its own slot.
-
-### 0.2 Root signature with tables and static samplers
-
-```
-param 0  root CBV   b0          VS   (unchanged; also the per-quad UI data)
-param 1  root CBV   b1          PS   (unchanged)
-param 2  table      t0–t3       PS   material: albedo, normal, rmax, spare (UI: t0 = atlas/image)
-param 3  table      t4–t5       PS   per-frame: shadow map, sky cubemap
-param 4  root SRV   t6          VS   particle/instance StructuredBuffer (phase 4e; batched UI in 4f)
-
-static samplers
-s0  anisotropic x16, wrap      textures
-s1  linear, clamp              post-processing
-s2  comparison LESS_EQUAL, border = white    shadow map (PCF)
-s3  point, clamp               UI / font atlas (crisp pixels)
-```
-
-- A table is a `D3D12_DESCRIPTOR_RANGE` (type SRV, NumDescriptors, BaseShaderRegister) wrapped in a `D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE` parameter.
-- Static samplers go in `desc.NumStaticSamplers` / `desc.pStaticSamplers`. They don't use heap slots and don't need binding.
-- Bind with `SetGraphicsRootDescriptorTable(2, material.gpuHandle)`. **Do this after `psos.bind()`**, because setting the root signature clears every root argument (there's a comment about this in `drawScene` in `main.cpp`).
-- Update the comments and constants in `Shader.h`, since they describe the root layout.
-
-### 0.3 Configurable PSO state
-
-```cpp
-enum class BlendMode { Opaque, Alpha, Additive };
-struct PSOState {
-    D3D12_CULL_MODE cull = D3D12_CULL_MODE_BACK;
-    bool depthTest = true, depthWrite = true;
-    D3D12_COMPARISON_FUNC depthFunc = D3D12_COMPARISON_FUNC_LESS;
-    BlendMode blend = BlendMode::Opaque;
-    DXGI_FORMAT rtFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;  // UNKNOWN + numRTs = 0 for depth-only
-    UINT numRTs = 1, samples = 1;
-    int depthBias = 0; float slopeBias = 0.0f;
-};
-```
-`createPSO(core, name, shader, layout, state)`. Every PSO needed is a different combination of these:
-
-| PSO | Differences from default |
-|---|---|
-| Scene (opaque) | default, `samples = 4` once MSAA is in |
-| Shadow | `numRTs = 0`, `rtFormat = UNKNOWN`, no PS, depth bias |
-| Skybox | `depthFunc = LESS_EQUAL`, `depthWrite = false`, `cull = FRONT` (you're inside the cube) |
-| Particles | `blend = Additive`, `depthWrite = false` |
-| Post-process | `depthTest = false`, `rtFormat` = whatever it writes to |
-| Final to backbuffer | `rtFormat = R8G8B8A8_UNORM_SRGB` |
-| **UI** | `blend = Alpha`, `depthTest = false`, `cull = NONE`, `rtFormat = R8G8B8A8_UNORM_SRGB`, empty input layout |
-
-**The most common debug-layer error:** the PSO's RT format, sample count or DSV format doesn't match what's currently bound. When a draw silently does nothing, check that first. (The UI PSO draws to the backbuffer with no depth buffer bound, so set its DSV format to `UNKNOWN`.)
-
-### 0.4 Vertex layout: UV + tangent
-
-```cpp
-struct Vertex { Vec3 position; Vec3 normal; Vec4 tangent; float u, v; };  // 48 bytes
-```
-Fill these from `GEMStaticVertex` in `loadGEM`, add `TANGENT` (R32G32B32A32_FLOAT) and `TEXCOORD` (R32G32_FLOAT) to `inputLayout()`. The per-vertex colour is already gone. The sphere generator and room generator fill them too:
-- sphere: `u = s/segments`, `v = r/rings`, `tangent = (-sinφ, 0, cosφ, 1)` (the sphere already duplicates the seam column for this)
-- room: see 4a
-
-### 0.5 Textures
-
-1. Add `stb_image.h` (github.com/nothings/stb). Use `stbi_load(path, &w, &h, &n, 4)` to always get RGBA8.
-2. **Mipmaps on the CPU:** keep halving with a 2×2 box filter until 1×1. Without mips, a grid texture on a far wall shimmers badly, and in an aim trainer that's distracting. Worth a sentence in the report. (The font atlas gets **no** mips: it's always drawn at 1:1.)
-3. Create a `DEFAULT`-heap `TEXTURE2D` resource with `MipLevels = mipCount`.
-   - **Format matters:** albedo = `R8G8B8A8_UNORM_SRGB`. Normal maps and rmax = `R8G8B8A8_UNORM` (linear data). Font atlas = `R8_UNORM` (one coverage channel). Loading a normal map as sRGB makes the lighting subtly wrong.
-4. `device->GetCopyableFootprints(&desc, 0, mipCount, 0, footprints, rows, rowSizes, &totalSize)` gives one footprint per mip. Rows in the upload buffer are padded to **256-byte** pitch, so `memcpy` row by row. Then `CopyTextureRegion` once per mip. `uploadResource` already has a single-footprint branch; extend it to loop over subresources. Make the loader take a format and bytes-per-pixel so the same path uploads the R8 atlas.
-5. Transition to `PIXEL_SHADER_RESOURCE` and create the SRV (`Texture2D.MipLevels = mipCount`).
-
-The T-Rex textures (17–24 MB PNGs) aren't used by the game any more and can be deleted from `resources/`.
-
-### 0.6 RenderTarget class + fullscreen pass
-
-```cpp
-class RenderTarget {
-    ID3D12Resource* texture;      // colour
-    D3D12_CPU_DESCRIPTOR_HANDLE rtv;   // from an RTV heap (make Core's bigger)
-    UINT srvSlot;                 // in the shared heap, so later passes can read it
-    D3D12_RESOURCE_STATES state;  // track it so transition(newState) only adds a barrier when needed
-    void create(Core*, UINT w, UINT h, DXGI_FORMAT, UINT samples = 1);
-};
-```
-Add `DepthTarget` the same way (`R32_TYPELESS` resource, DSV as `D32_FLOAT`, SRV as `R32_FLOAT`, so the shadow map can be read). Split `Core::beginFrame` so it no longer binds the backbuffer automatically. Add `core.setTarget(rt, depth)` and `core.setBackbuffer()` (with `depth = nullptr` allowed, for the UI).
-
-**Fullscreen triangle**, with no vertex buffer and no input layout:
-```hlsl
-struct FSOut { float4 pos : SV_POSITION; float2 uv : TEXCOORD; };
-FSOut FullscreenVS(uint id : SV_VertexID) {
-    FSOut o;
-    o.uv  = float2((id << 1) & 2, id & 2);
-    o.pos = float4(o.uv * float2(2, -2) + float2(-1, 1), 0, 1);
-    return o;
-}
-```
-`IASetPrimitiveTopology(TRIANGLELIST); DrawInstanced(3, 1, 0, 0);`. Every post-processing pass reuses this, and the UI quad in Phase 1 is the same idea extended to an arbitrary rectangle.
-
-**Phase 0 is done when:** the scene renders into an off-screen `R16G16B16A16_FLOAT` target, a fullscreen pass copies it to the backbuffer, and one textured cube appears.
-
-### 0.7 Input and presentation
-
-- ✅ `leftClicks` counter in `WM_LBUTTONDOWN`, reset in `processMessages`
-- ✅ `keysPressed[]` edges (key repeat filtered with lParam bit 30)
-- ✅ Cursor position in client pixels (`mousex/mousey`). Still to add for the UI: `leftPressed` / `leftReleased` per frame
-- ✅ Cursor mode driven by the game state: free in menus, hidden + clipped while Countdown/Playing (`Game::changeState`)
-- ✅ `sensitivity * 0.022°` per count (CS/Apex yaw); horizontal FOV converted to vertical in `Camera::getProjection`
-- ☐ vsync toggle: `Present(vsync ? 1 : 0, vsync ? 0 : DXGI_PRESENT_ALLOW_TEARING)`. Tearing also needs `DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING` on the swapchain; check support with `CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING)`.
+1. Does AABB used for **target bouncing** and **player-vs-wall sliding** satisfy "collision detection and response"? Is ray-vs-AABB hitscan enough on its own? (Probably not, so plan for bouncing at least.)
+2. Do **background animated characters** that react to the player (look at you, react to kills) count as "interacting"? Or should they be the targets? v2 assumes targets, with background characters as a bonus.
+3. Is `stb_image` allowed, or should textures go through a class-provided loader / WIC?
+4. Does the custom UI get marks, and roughly how much is it worth compared with the listed items?
 
 ---
 
-## Phase 1: Custom UI system (day 3)
+## 2. Data-driven design: levels and scenarios
 
-Everything on screen that isn't the 3D scene is a **screen-space quad**: panels, buttons, slider bars, the crosshair, each letter of text, and debug images like the shadow map. One shader, one PSO, one draw per quad to begin with.
+### The core idea: behaviour in code, everything else in data
 
-### 1.1 The UI quad
+You have three genuinely different behaviours (clicking, tracking, switching). Those stay as C++ classes, because behaviour is logic. **Everything else** (which room, how many targets, sizes, speeds, colours, spawn areas, duration, scoring) comes from files. That means:
 
-Extend the fullscreen triangle into a quad positioned in **pixels**. Per quad, write a small constant buffer through the existing root-CBV ring buffer (param 0, b0) and draw 4 vertices as a triangle strip.
+- A new _variant_ (e.g. "B180 Small", "Controlsphere Fast") is a new file, with no recompile.
+- The room and the rules are separate, so you could run the same rules in another room.
+- The report gets a clear design argument (learning outcome 2: justifying design choices).
 
-```hlsl
-cbuffer UIQuad : register(b0) {
-    float4 rect;        // x, y, w, h in pixels, top-left origin
-    float4 uvRect;      // u0, v0, u1, v1 in the atlas
-    float4 colour;      // LINEAR rgba (see the sRGB note below)
-    float2 screenSize;
-    float  mode;        // 0 = solid colour, 1 = font (atlas .r = alpha), 2 = image (rgba)
-    float  pad;
-};
-Texture2D tex : register(t0);
-SamplerState pointClamp : register(s3);
+Two file types:
 
-struct UIOut {
-    float4 pos : SV_POSITION;
-    float2 uv : TEXCOORD0;
-    float4 colour : COLOR;
-    nointerpolation float mode : TEXCOORD1;
-};
+|File|Describes|Example|
+|---|---|---|
+|`levels/*.lvl`|The **place**: geometry, materials, props, instanced foliage, animated set-dressing, lights, sky, collision, player start, and named spawn **zones**|`gym.lvl`, `clearing.lvl`, `courtyard.lvl`|
+|`scenarios/*.scn`|The **rules**: behaviour type, which level, duration, target settings, which zone to spawn in, scoring|`b180.scn`, `controlsphere.scn`, `voxts.scn`|
 
-UIOut UIVS(uint id : SV_VertexID) {
-    float2 corner = float2(id & 1, id >> 1);            // strip: (0,0) (1,0) (0,1) (1,1)
-    float2 px = rect.xy + corner * rect.zw;
-    UIOut o;
-    o.pos = float4(px / screenSize * float2(2, -2) + float2(-1, 1), 0, 1);  // pixels -> NDC, Y down
-    o.uv = lerp(uvRect.xy, uvRect.zw, corner);
-    o.colour = colour;
-    o.mode = mode;
-    return o;
-}
+The scenario references zones **by name** ("spawn in zone `front_arc`"). The level defines where that zone is. That's the bit of separation that makes the whole thing hang together.
 
-float4 UIPS(UIOut i) : SV_TARGET {
-    if (i.mode < 0.5) return i.colour;
-    float4 t = tex.Sample(pointClamp, i.uv);
-    if (i.mode < 1.5) return float4(i.colour.rgb, i.colour.a * t.r);   // font coverage
-    return t * i.colour;                                               // image
-}
+### Format choice
+
+Use a simple line-based keyword format: one entry per line, `#` for comments, the first word is the keyword, and `key=value` pairs for optional settings. Reasons that are worth putting in the report:
+
+- Readable and hand-editable, and diffs well in git.
+- Trivial to parse with STL streams (no third-party JSON library, which keeps you clear of the "no internet code" rule).
+- Errors can report `file:line`, which helps a lot while building levels.
+
+The alternative worth mentioning in the report is a binary format, which is faster to load but can't be edited by hand. It's a good "what I'd do differently / at scale" point.
+
+### Example level file (design sketch, adapt freely)
+
+```
+# levels/clearing.lvl  -- Controlsphere: open 360 degree clearing
+name        Clearing
+sky         textures/sky/day            # cubemap folder: px nx py ny pz nz
+light       dir=-0.4,-1,0.3  colour=1,0.95,0.85  ambient=0.3
+
+material    grassfloor  albedo=textures/ground_alb.png  normal=textures/ground_nrm.png  tiling=0.25
+material    rock        albedo=textures/rock_alb.png    normal=textures/rock_nrm.png
+
+mesh        pine        models/Pine.gem
+mesh        grasscard   models/GrassCard.gem   alphatest=0.5   doublesided
+mesh        rock        models/Rock.gem
+
+box         ground      centre=0,-0.5,0  size=120,1,120  material=grassfloor  solid
+object      rock        pos=6,0,-4  rot=0,40,0  scale=1.5  solid
+
+instances   pine        scatter count=60 ring=35,55 seed=3        wind=0.15
+instances   grasscard   scatter count=3000 area=-50,-50,50,50 seed=9  wind=0.4
+
+player      pos=0,1.7,0  yaw=0  move=-2,-2,2,2      # WASD area (x/z min max)
+zone        orbit       sphere centre=0,1.7,0  radius=14,22  height=0.5,6
 ```
 
-```cpp
-cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-cmd->DrawInstanced(4, 1, 0, 0);
+### Example scenario file
+
+```
+# scenarios/b180.scn
+name        B180
+type        clicking               # selects the C++ behaviour class
+level       levels/gym.lvl
+duration    60
+description Click the bouncing spheres
+
+targets     count=4  radius=0.35  colour=1,0.3,0.3
+spawn       zone=front_arc
+motion      bounce  speed=6,10  gravity=9.8     # bounces off solid boxes (AABB)
+score       kills
 ```
 
-- **Why the VS passes the colour through:** param 0 (b0) is VS-visible only, so the PS gets the colour and mode from the VS output instead of needing a new root parameter.
-- **Before textures work**, mode 0 (solid colour) still gives panels, buttons and the crosshair, so the menus can be laid out early — and the state machine is already there to hang them on.
-- Bind the atlas (or any SRV) with `SetGraphicsRootDescriptorTable(2, ...)`. Only rebind when the texture changes, so all the text quads share one binding.
+A **variant** is just another file, e.g. `b180_small.scn` with `radius=0.2`. The scenario select screen lists whatever is in `scenarios/`, so the variant appears with no code changes. Key best scores by the scenario file's name.
 
-### 1.2 sRGB colours (an easy mistake, and a good report point)
+### How the code is shaped (described, not written)
 
-The backbuffer is `_SRGB`, so the hardware **encodes** whatever the shader outputs from linear to sRGB. Colours picked from a colour picker or hex code are already sRGB, so outputting them directly makes them come out washed out. Convert on the CPU before writing the CB:
+- **Tokeniser/parser:** reads a file line by line, skips comments and blanks, splits each line into a keyword, positional values and a `key=value` map. Keep track of the line number for errors. One small helper set: get a float, a Vec3, a string, a flag, each with a default.
+- **Level loader:** walks the entries and builds a `Level` object: meshes and materials (loaded once and shared through a name→resource cache), static objects, instance groups, animated props, collision boxes, zones, player settings, light and sky.
+- **Scenario factory:** a map from type string (`clicking`, `tracking`, `switching`) to a function that creates that `Scenario` subclass. Each subclass gets a `configure` step that reads only the keys it understands from the parsed scenario. Warn on unknown keys, which catches typos.
+- **Your existing `Scenario` base class carries over.** The change is that Controlsphere's `static constexpr` tuning becomes members filled from the file, with the current values as defaults. It also takes a `Level&` so it can query zones and colliders instead of assuming the player is at a fixed point.
+- **Hot reload (F5):** re-parse the current level and scenario files and restart the run. Cheap to add once loading is a single function. It speeds up building the levels and is a nice report point.
+- **Scatter is still data-driven:** `scatter count=60 seed=3` uses a seeded RNG, so the layout is identical every run, but you don't have to type 60 positions. The alternative is explicit `at=x,y,z` entries for hand-placed instances. Support both if there's time.
 
-```cpp
-float toLinear(float c) { return c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f); }
-```
+### Three different rooms
 
-Alpha stays as it is. Blending also happens in linear space on an sRGB target, which makes anti-aliased text edges look slightly thinner than in an image editor. Worth mentioning in the write-up.
+Each room is chosen to suit the scenario **and** to show off a different part of the checklist.
 
-### 1.3 Text renderer
+||**Gym** (B180, clicking)|**Clearing** (Controlsphere, tracking)|**Courtyard** (voxTargetSwitch, switching)|
+|---|---|---|---|
+|Feel|Indoor training hall, 180° in front of you|Open hilltop, 360° around you|Ruined courtyard / firing range|
+|Why it suits the scenario|Walls and pillars give targets something to bounce off|Nothing blocks your view all the way round, the sky is the backdrop|Cover and distance between bots makes you switch|
+|Showcases|Normal-mapped tile floor and walls, **AABB bounce response**, banner wind animation, instanced trees seen through an open side|**Alpha-tested grass**, **instanced trees**, **wind vertex animation**, skybox at its best|**Skinned animated bots + animation controller**, player WASD strafing with **AABB wall sliding**, crates as solid boxes|
+|Background animation|Banners / flags (vertex shader)|Grass and trees swaying|Bots themselves. Optional spectator NPC that turns to watch you|
 
-Basic version first, upgrade only if ahead (stretch 4f).
-
-**Basic: monospace grid atlas.** A PNG with the 95 printable ASCII characters in a 16×16 grid (char `c` is cell `c % 16, c / 16`). Bake one from any TTF with a bitmap font generator, or draw it by hand. Then:
-```cpp
-float UI::text(float x, float y, const char* s, float scale, Colour col) {
-    float cw = cellW * scale, ch = cellH * scale, startX = x;
-    for (; *s; s++) {
-        if (*s == '\n') { x = startX; y += ch; continue; }
-        int c = (unsigned char)*s, cx = c % 16, cy = c / 16;
-        float4 uv = { cx / 16.f, cy / 16.f, (cx + 1) / 16.f, (cy + 1) / 16.f };
-        quad({ x, y, cw, ch }, uv, col, MODE_FONT);
-        x += cw;                                       // fixed advance
-    }
-    return x - startX;                                 // width, for centring/alignment
-}
-```
-Snap `x`/`y` to whole pixels so the point sampler doesn't smear glyphs. Integer `scale` for large HUD numbers (2×, 3×) keeps them crisp.
-
-**Proper text (stretch): baked TTF with advances and kerning.** Use `stb_truetype.h` (same repo as stb_image):
-- `stbtt_BakeFontBitmap(ttf, 0, pixelHeight, bitmap, 512, 512, 32, 96, charData)` packs the glyphs into an R8 bitmap. Upload as `R8_UNORM`.
-- `stbtt_GetBakedQuad(charData, 512, 512, c - 32, &x, &y, &q, 1)` gives each glyph's screen rect and UVs, and advances `x` by that glyph's real width (proportional spacing).
-- Kerning: `stbtt_GetCodepointKernAdvance(&info, prev, c) * stbtt_ScaleForPixelHeight(&info, pixelHeight)` added between each pair ("AV", "To" sit closer together).
-- Bake two sizes (body ~20 px, HUD ~64 px) rather than scaling one, so both stay sharp.
-
-Either way, add `measure(str, scale)` (the same loop without drawing) to centre text in buttons and on screen.
-
-### 1.4 Widgets (immediate mode)
-
-Immediate mode means each widget is a function call every frame that both draws and returns whether it was used. No widget tree to manage, which keeps it small.
-
-```cpp
-struct UIInput { float mx, my; bool down, pressed, released; };
-
-class UI {
-public:
-    void begin(Core*, const UIInput&, float screenW, float screenH);
-    void rect(float x, float y, float w, float h, Colour);
-    void image(float x, float y, float w, float h, UINT srvSlot);   // shadow map / bloom debug views
-    float text(float x, float y, const char*, float scale, Colour);
-    float measure(const char*, float scale);
-    bool button(int id, float x, float y, float w, float h, const char* label);
-    bool slider(int id, float x, float y, float w, const char* label, float& v, float lo, float hi);
-    bool checkbox(int id, float x, float y, const char* label, bool& v);
-    void end();
-private:
-    int hot = 0, active = 0;   // hovered widget, widget the mouse went down on
-};
-```
-
-- **Button:** *hot* if the mouse is inside the rect. Becomes *active* when pressed while hot. **Clicked** when the mouse is released while it's both hot and active (so pressing on one button and releasing on another does nothing). Three shades: normal, hot, active.
-- **Slider:** while active, `v = lo + (hi - lo) * saturate((mx - x) / w)`, even if the mouse leaves the bar. Draw the track, the filled part, and the value as text (`snprintf("%.2f")`).
-- **Checkbox:** a button that flips `v`.
-- **Resolution independence:** lay out in a 1920×1080 reference space and multiply by `s = screenH / 1080.0f`, with helpers for anchoring (centre, top-right) so the HUD sits in the same place at any resolution.
-- Each widget gets a unique `id` (a constant, or a hash of the label).
-
-### 1.5 Where the UI pass goes
-
-After the tonemap/composite pass, straight onto the backbuffer, so the UI is never bloomed, tonemapped or multisampled. Set the backbuffer with no depth buffer, bind the UI PSO, then draw every queued quad.
-
-**Hooking it into the state machine:** each `Game::updateX()` gets a matching `drawX(UI&)`. Once buttons exist, swap the keyboard shortcuts (Enter/Esc/Q) for buttons, and replace `Game::getStatusText()` + the window title with the real HUD.
-
-**Phase 1 is done when:** a test screen shows a panel, a line of text, a button that logs a click, and a slider that changes a value.
+Use one level (e.g. the Clearing) as the **main menu backdrop** with a slowly orbiting camera. It looks good, and the marker sees the foliage straight away.
 
 ---
 
-## Phase 2–3: The game (days 4–6)
+## 3. Feature notes (what to research and watch out for)
 
-**Done (27 Nov afternoon):** `Scenario` base class, `ControlsphereScenario`, ScenarioSelect / Settings / Leaderboard states, `scores.txt` with a top 10 leaderboard, DPI and cm/360.
+### 3.1 Engine foundation (needed by everything)
 
-**Still to do:**
-- `B180Scenario` and `VoxTSScenario`: derive from `Scenario`, add a `push_back` in `Game::init`, and they show up in scenario select and get their own leaderboard
-- `closestHit` across several targets (B180 has four, voxTS several), using `AimInput::clicks` so every click this frame is tested
-- Draw the Settings and Leaderboard screens with the UI (rows already exist as `SettingRow` and `ScoreBoard::top`)
+- **One shared shader-visible CBV/SRV/UAV heap** owned by `Core`, with a simple allocator. Only one can be bound at a time. Remove ImGui at the same time.
+- **Root signature:** keep your root CBVs. Add a descriptor table for material textures (albedo, normal), a table for per-frame textures (sky cubemap), and static samplers (anisotropic wrap for textures, linear clamp, point clamp for UI). Leave room for a bone-matrix CBV and an instance buffer.
+- Setting a root signature clears root arguments, so bind tables _after_ the PSO / root signature (you already have a comment about this in `main.cpp`).
+- **Configurable PSO state:** cull mode, depth test/write/func, blend mode, input layout, RT format. You'll need variants for opaque, alpha-tested (cull none), skinned (different input layout), instanced (extra input slot), sky (depth LESS_EQUAL, no write), UI (alpha blend, no depth) and particles (additive).
+- **Vertex format:** add UV and tangent (GEM's static vertex already has them). Skinned meshes need a second vertex format with bone IDs and weights (`GEMAnimatedVertex`).
+- **Textures:** load as RGBA8, generate mips on the CPU (box filter), upload each mip with `GetCopyableFootprints` (256-byte row pitch). **Albedo = sRGB format, normal maps = linear (UNORM).** Getting that wrong subtly breaks lighting, and it's a good report point.
 
-**Screens, all built with my UI:**
+### 3.2 Normal mapping
 
-| Screen | Contents |
-|---|---|
-| Main menu | Title, Play, Settings, Quit buttons |
-| Scenario select | One button per scenario with its best score underneath, and a Leaderboard button |
-| Leaderboard | Top 10 table: rank, score, accuracy, cm/360, date. Arrows to switch scenario |
-| Settings | Game (yaw preset), sensitivity, DPI, live cm/360, FOV |
-| Countdown | Big centred 3-2-1 |
-| HUD | Timer (top centre), score, kills, accuracy %, **crosshair** |
-| Pause (Esc) | Resume, sensitivity slider, FOV slider, vsync checkbox, crosshair settings, Quit to menu |
-| Results | Score, accuracy, kills, "New best!" if beaten, Retry / Menu buttons |
-| Debug panel (F1) | Tuning sliders for every scenario parameter, graphics toggles, FPS / frame time |
+- Build the TBN in the pixel shader. Re-orthogonalise T against N (Gram-Schmidt), B from the cross product times the tangent's `w` handedness. Transform the tangent by the world matrix like the normal.
+- Procedural boxes from the level file need correct UVs (scaled by size × tiling so textures don't stretch) and tangents per face.
+- Report: before/after screenshot with a debug toggle, and why tangent space (reusable maps, works on animated meshes).
 
-**The crosshair is UI too:** four rects plus an optional centre dot, with gap, length, thickness, colour and outline as settings. Custom crosshairs are a standard aim-trainer feature, so this is cheap polish that fits the game.
+### 3.3 Instancing (trees, grass)
 
-Build B180 all the way to the results screen first. The other two reuse the same structure.
+- Two common approaches: a **second vertex buffer stepped per instance** (input classification PER_INSTANCE, carrying a world matrix as four float4 rows), or a **StructuredBuffer indexed by `SV_InstanceID`**. Use whichever your lectures used. The first fits the input-layout system you already have.
+- One draw per instance group. Build the instance buffer once at load (it's static), so no per-frame upload.
+- Report: draw-call count and frame time with instancing vs a loop of individual draws. Easy to measure, and good evidence for the evaluation section.
 
----
+### 3.4 Alpha testing (grass, leaves)
 
-## Phase 4: Graphics (days 7–12)
+- In the PS, sample the albedo alpha and discard below the threshold from the level file. Double-sided, so cull none.
+- Watch out: with mipmaps, averaged alpha makes foliage thin out and vanish at distance. Known fixes are scaling alpha per mip level or alpha-to-coverage (needs MSAA). Even just describing the problem is a good limitations/report point.
+- Alpha test vs alpha blending (no sorting needed, depth writes still work) is a strong theory paragraph.
 
-### 4a. The room: textures, normal mapping, anisotropic filtering (day 7)
+### 3.5 Vertex shader animation (wind)
 
-**Procedural room mesh** (replaces the stretched-cube floor/wall in `Game::buildRoom`). Build 6 inward-facing quads (normals point into the room, winding reversed so the inside faces survive back-face culling). Scale UVs by wall size, so `u = x * tilesPerMetre`. The grid then stays square on every wall, whatever its dimensions. Tangent = the direction U increases along that wall.
+- Offset vertex positions in the VS with a sine of time + world position, weighted by height above the mesh base (or by UV.v on grass cards) so the roots stay still. Strength comes from the level file (`wind=`).
+- Needs `time` in a per-frame constant buffer.
+- Works together with instancing: each instance gets a different phase because the phase comes from world position.
 
-**Normal mapping in the pixel shader:**
-```hlsl
-float3 N = normalize(input.normal);
-float3 T = normalize(input.tangent.xyz - dot(input.tangent.xyz, N) * N);  // Gram-Schmidt
-float3 B = cross(N, T) * input.tangent.w;                                 // w = handedness
-float3 n = normalMap.Sample(s0, input.uv).xyz * 2.0 - 1.0;
-N = normalize(mul(n, float3x3(T, B, N)));
-```
-Transform the tangent with `World` in the VS, the same way as the normal.
+### 3.6 Skinned animation + animation controller (bots)
 
-**Grid look without a texture**, for the KovaaK's style. Anti-aliased lines with `fwidth`:
-```hlsl
-float2 g = abs(frac(uv - 0.5) - 0.5) / fwidth(uv);
-float line = 1.0 - saturate(min(g.x, g.y));
-albedo = lerp(albedo, gridColour, line);
-```
-`fwidth` keeps the lines one pixel wide at any distance, which is a nice contrast with the mipmapped texture approach for the write-up.
+- `GEMLoader` already loads bones and named animation sequences (`GEMAnimation`, `GEMAnimationSequence`, `GEMAnimatedVertex` with 4 bone IDs/weights). Check the lecture material for the class animation code you're allowed to build on.
+- Per frame: find the two keyframes around the current time, interpolate (lerp position/scale, slerp rotation), build bone matrices down the hierarchy, multiply by the inverse bind (offset) matrices, upload them in a constant buffer, and skin in the VS using the 4 weights.
+- **Animation controller** = a small state machine on top: `Idle → Strafe → Hit → Death`, with transition rules (shot → Hit → back to Strafe, health 0 → Death → respawn). Each state names a GEM sequence and whether it loops. Optional extra: crossfade between two poses over ~0.2 s when switching state.
+- **Interaction with the player:** bots strafe in their lane, flinch when hit, play the death animation on kill and respawn. Optionally they turn to face the player. This matches the brief's "interact with the player in some way".
+- **Hitboxes:** an AABB (or OBB rotated with the bot) per bot for the ray test, plus an optional head sphere. That's another collision use for the report.
+- Put the bot model, lane positions and animation names in the scenario/level files, e.g. `bot model=robot idle=Idle strafe=Run hit=Hit death=Death`. Then the controller states are data-driven too.
 
-**Free assets:** ambientCG and Poly Haven have CC0 tile and concrete textures with normal maps.
+### 3.7 Camera + movement
 
-### 4b. Shadow mapping with PCF (days 8–9)
+- Mouse look already works (raw input). Add WASD strafing relative to yaw (no flying), clamped to the level's `move=` area.
+- Movement speed in the scenario file, so pure-aim scenarios can set it to 0 while the switching scenario allows it.
 
-Useful for gameplay as well as looks: a shadow under a B180 bot tells the player where it will land.
+### 3.8 AABB collision (pending lecturer's answer)
 
-1. **Shadow map:** a 2048² `DepthTarget` (from 0.6). Needs a second DSV slot, so make Core's DSV heap bigger.
-2. **Light matrices.** Add `Matrix::orthographic(w, h, n, f)`, matching the `perspective` convention:
-   `p[0] = 2/w; p[5] = 2/h; p[10] = 1/(f-n); p[11] = -n/(f-n); p[15] = 1;`
-   `lightView = lookAt(roomCentre - lightDir * 30, roomCentre, up)`. Use `up = (0,0,1)` if the light points straight down. Size the ortho box to just fit the room, since a tighter box means sharper shadows.
-3. **Shadow pass**, before the main pass:
-   - transition shadow map → `DEPTH_WRITE`, clear to 1, viewport 2048²
-   - bind the shadow PSO (no RT, no PS, `slopeBias ≈ 2`, `depthBias` tuned by eye)
-   - `shadow.hlsl` VS: `WVP = lightVP * world`. The `Shader` class handles this unchanged.
-   - draw targets (and the room for self-shadowing)
-   - transition → `PIXEL_SHADER_RESOURCE`
-4. **Main pass:** pass `lightVP` to the VS and output `lightPos = mul(lightVP, worldPos)`. In the PS:
-```hlsl
-float3 ndc = input.lightPos.xyz / input.lightPos.w;
-float2 suv = float2(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);    // flip Y
-float shadow = 0;
-[unroll] for (int y = -1; y <= 1; y++)
-[unroll] for (int x = -1; x <= 1; x++)
-    shadow += shadowMap.SampleCmpLevelZero(s2, suv + float2(x, y) * texel, ndc.z);
-shadow /= 9.0;
-colour = albedo * (ambient + diffuse * shadow * lightColour) + spec * shadow;
-```
-   The comparison sampler does a 2×2 bilinear compare per tap, so 9 taps blend 36 comparisons and give soft edges cheaply.
-5. **Likely problems:** shadow acne (raise the bias), peter-panning (bias too high, so shadows detach from the object), a shadow cut off at the edges (ortho box too small). Add a debug-panel checkbox that draws the shadow map in a corner with `ui.image(..., shadowMap.srvSlot)`. The depth SRV is single-channel, so it shows up red; add a mode that outputs `t.rrr`. A great debugging tool, a good screenshot for the report, and it shows off the UI renderer drawing an arbitrary SRV.
+- **Detection:** AABB vs AABB overlap test, sphere vs AABB (closest point on box), ray vs AABB (slab method) for hitscan against boxes and bot hitboxes.
+- **Response:**
+    - B180 targets: sphere vs solid boxes, reflect velocity on the contact axis, push out of penetration.
+    - Player: move one axis at a time and undo that axis on overlap, which gives sliding along walls.
+- The solid boxes come straight from the level file (`solid` flag), so collision is data-driven too.
+- A debug toggle that draws collider wireframes (or translucent boxes) is very useful and makes a good screenshot.
 
-### 4c. HDR, tonemapping, bloom (day 10)
+### 3.9 Skybox
 
-Already rendering into `R16G16B16A16_FLOAT` from Phase 0, so values above 1.0 survive.
+- A cubemap texture (6 faces, `TEXTURECUBE` SRV). Draw a cube around the camera with the view translation removed. Force depth to 1 in the VS, depth func LESS_EQUAL, no depth write, cull front faces. Each level names its sky folder.
+- Fallback if assets are a problem: a procedural gradient sky in the PS.
 
-1. **Emissive targets:** in the PS, add `emissive * objectColour` with `emissive ≈ 3–6` on targets. Brighter for the `flash` on hit.
-2. **Bright pass** (fullscreen) into a half-res target: `max(colour - threshold, 0)`.
-3. **Blur.** Either works:
-   - *Simple:* ping-pong a separable 9-tap Gaussian (horizontal, then vertical) at half res, 2 iterations.
-   - *Extra marks:* the downsample/upsample chain (the Call of Duty: Advanced Warfare method). Downsample with a 13-tap filter through 5 mip levels, then upsample with a 3×3 tent filter, adding back at each level. Wide, stable bloom that doesn't flicker on small moving targets.
-4. **Composite + tonemap** to the backbuffer:
-```hlsl
-float3 c = hdr.Sample(s1, uv).rgb + bloom.Sample(s1, uv).rgb * bloomStrength;
-c *= exposure;
-c = saturate((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14));  // ACES fit (Narkowicz)
-return float4(c, 1);   // the SRGB backbuffer applies gamma
-```
-5. The UI pass draws **after** this, so the UI isn't bloomed or tonemapped.
+### 3.10 Hit particles (optional second effect)
 
-Exposure, threshold and strength go on debug-panel sliders, with before/after screenshots.
-
-### 4d. MSAA + skybox (day 11)
-
-**MSAA 4×.** Small, distant spheres crawl and shimmer without it, and in an aim trainer that hurts readability, so it's worth arguing for in the report.
-- Check support: `CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS)` for `R16G16B16A16_FLOAT` and 4 samples.
-- Create the scene colour and depth targets with `SampleDesc.Count = 4`, and scene/skybox/particle PSOs with `samples = 4`. Shadow pass, post passes and UI stay at 1.
-- After the scene: colour → `RESOLVE_SOURCE`, resolve target → `RESOLVE_DEST`, then `ResolveSubresource(dst, 0, src, 0, R16G16B16A16_FLOAT)`. Post-processing reads the resolved target.
-- Discussion point: resolving *before* tonemapping lets very bright edges stay aliased. A tonemap-aware resolve fixes it.
-
-**Skybox.** Controlsphere is 360°, so the player sees everything around them.
-- Cubemap from 6 face images: texture with `DepthOrArraySize = 6`, SRV as `TEXTURECUBE`. Upload each face like a normal texture (subresource = face × mipCount + mip). Poly Haven HDRIs can be converted to faces with free online tools.
-- Draw a cube *after* the opaque geometry, using the view matrix with its translation removed. In the VS: `output.position = mul(VP, float4(pos, 1)).xyww;` sets depth to exactly 1. `LESS_EQUAL` depth, no depth write, front-face culling. Sample with the direction `pos`.
-- No-asset fallback: a procedural gradient sky in the PS (`lerp(horizon, zenith, dir.y)`, plus a sun disc from `pow(dot(dir, -lightDir), 500)`).
-- With PBR, the skybox can be sampled for ambient and reflections too.
-
-### 4e. Hit particles: instancing + additive blending (day 12)
-
-Ticks off **instancing** from the Todo list.
-- On kill, spawn 30–40 particles at the target's position (CPU array: position, velocity, life, size, colour). Each frame apply gravity and drag, fade them, remove dead ones.
-- Upload the live particles into a `StructuredBuffer` in an **upload heap, one per frame in flight**. Overwriting the buffer the GPU is still reading from the previous frame causes flicker. Bind with `SetGraphicsRootShaderResourceView(4, buffer->GetGPUVirtualAddress())` (root param 4, no heap slot).
-- `DrawInstanced(6, particleCount, 0, 0)`. The VS builds a camera-facing quad from `SV_VertexID` and the camera's right/up vectors, and reads `particles[SV_InstanceID]`.
-- PS: a soft circle with `saturate(1 - length(uv * 2 - 1))`, emissive > 1 so it blooms. Additive PSO, depth test on, depth write off.
-
-### 4f. Stretch goals (only if ahead)
-
-- **Proper text renderer:** the stb_truetype baked atlas with proportional advances and kerning (see 1.3). The lecturer specifically mentioned this, so it's probably the best value stretch goal for the UI marks.
-- **Batched UI:** instead of one CB write + draw per quad, push every quad into a per-frame `StructuredBuffer` (same pattern and root param 4 as the particles) and issue `DrawInstanced(4, quadCount)` once per texture. The VS reads `quads[SV_InstanceID]`. Measure draw count and CPU time before/after for the report.
-- **PBR (Cook-Torrance):** GGX normal distribution, Smith-Schlick geometry, Schlick Fresnel, using the albedo, normal and rmax textures. Check the GEM texture packing in the lecture notes before assuming which rmax channel is roughness, metal or AO.
-- **GPU timings per pass:** a timestamp query heap, `EndQuery` around each pass, `ResolveQueryData` into a readback buffer, divided by `GetTimestampFrequency()`. Show ms per pass as text in the debug panel. About two hours, and it gives the report a real performance section.
-- **Debug view toggles:** normals, albedo only, shadow factor, bloom buffer. Cheap, and strong report figures.
-- **Fresnel rim on targets:** `pow(1 - saturate(dot(N, V)), 3) * rimColour`, so targets stand out against any background.
+- CPU-simulated burst on kill, drawn as instanced camera-facing quads with additive blending, depth test on, depth write off. Reuses the instancing work. One upload buffer per frame in flight to avoid flicker.
 
 ---
 
-## Report and video checklist
+## 4. Schedule
 
-- A pipeline diagram of the frame: shadow pass → scene (MSAA) → resolve → bright pass → blur → composite/tonemap → **UI pass** → present
-- A section on the UI system: the screen-space quad, pixel-to-NDC conversion, the font atlas, immediate-mode widgets (hot/active), and the sRGB colour conversion
-- A diagram of the game state machine and why pausing doesn't touch the run timer
-- Before/after screenshots for each feature (from the debug-panel toggles)
-- Shadow map and bloom buffers shown in debug views
-- GPU timings table
-- Problems hit and how they were fixed (shadow acne, sRGB vs linear normal maps and UI colours, root arguments cleared by `psos.bind()`, fast clicks lost before the click counter). Markers usually reward this.
-- A video showing all three scenarios, the menus, and the results screen after a run
-- A frame captured in **PIX** or **RenderDoc** to show the passes. Both free, and the fastest way to debug a black screen.
+|Date|Work|Done means|
+|---|---|---|
+|**Mon 30 Nov**|Email lecturer (§1 questions). Shared heap, root tables + static samplers, configurable PSO state. Remove ImGui|Builds and runs as before with no ImGui|
+|**Tue 1 Dec**|UV + tangent vertex format, texture loading with mips, sRGB vs linear formats|A textured cube with mipmaps|
+|**Wed 2 Dec**|Normal mapping. File parser + **level loader v1** (materials, meshes, boxes, objects, light, player). F5 hot reload|Gym loads from `gym.lvl` with normal-mapped walls|
+|**Thu 3 Dec**|**Scenario files + factory.** Move Controlsphere tuning into `controlsphere.scn`. Zones. Scenario select lists the folder|Controlsphere runs from files, a variant file appears in the list|
+|**Fri 4 Dec**|B180 (clicking) + **AABB bounce** against solid boxes. Skybox|B180 playable in the Gym with a sky|
+|**Sat 5 Dec**|**Instancing** (trees, grass), **alpha testing**, Clearing level|Clearing full of trees and grass at good FPS|
+|**Sun 6 Dec**|**Wind vertex animation**. WASD movement + AABB wall sliding|Swaying foliage; you can strafe and can't walk through walls|
+|**Mon 7 Dec**|Skinned mesh loading + bone-matrix VS skinning|One bot plays an animation|
+|**Tue 8 Dec**|**Animation controller** + bot hitboxes + switching scenario + Courtyard level|voxTargetSwitch playable with animated bots|
+|**Wed 9 Dec**|Minimal **UI**: solid quads + font atlas text. HUD (timer, score, accuracy, crosshair), results screen|No more stats in the title bar|
+|**Thu 10 Dec**|UI menus with buttons, scenario select from file list. Hit particles if on track. **Feature freeze tonight**|Whole game playable with the mouse|
+|**Fri 11 Dec**|Bugs. **FPS/ms measurements** along a set route through each level. Release build check|Data in a spreadsheet|
+|**Sat 12 – Sun 13 Dec**|Finish report, screenshots, AI disclosure, final code comment pass|Report complete under 4000 words|
+|**Mon 14 Dec**|Clean-machine test of the exe, zip solution + source + exe, **submit early in the day**|Submitted|
+
+**Write report notes every day**: a few bullet points on theory, implementation and problems for whatever you built. The report then becomes editing rather than writing from scratch on the 12th.
+
+### If you fall behind, cut in this order
+
+1. Hit particles (the skybox already covers "one effect")
+2. UI widgets: keep text HUD and results, use keyboard menus
+3. Hot reload, scatter syntax (hand-place instances instead)
+4. Animation crossfade (hard switches between states are fine)
+5. Extra variant scenario files
+
+**Never cut:** anything in the §1 matrix. A partly working implementation still earns marks if the report explains it, so stop and write up rather than leaving a feature out.
+
+### Stretch (only after freeze-ready, in value order)
+
+1. GPU timestamp queries per pass. Strengthens the evaluation section directly
+2. Debug views (normals only, albedo only, collider boxes, wireframe)
+3. Shadow mapping with PCF
+4. HDR + tonemapping + bloom
+5. MSAA (+ alpha-to-coverage for the grass)
+6. Proper TTF text with kerning
+
+---
+
+## 5. Report plan (15 marks, 4000 words, +10% allowed)
+
+|Section|Words|Content|
+|---|---|---|
+|Introduction|~300|The game, three scenarios, three levels, engine overview, frame diagram|
+|Technologies (half theory, half implementation each)|~2700|Data-driven loading (~350), textures + normal mapping (~300), instancing (~250), alpha testing (~250), vertex shader animation (~250), skinned animation + controller (~400), camera/input (~200), collision (~300), skybox (~200), UI (~200)|
+|Evaluation|~450|FPS and ms/frame along a fixed route through each level, as a graph. Explain spikes (looking into the grass field vs at a wall). Instanced vs non-instanced comparison|
+|Limitations|~250|Known bugs, what didn't work (e.g. alpha-tested foliage thinning with mips)|
+|Doing it differently|~200|e.g. data-driven from day one, plan around the brief's checklist earlier, binary level format, batching|
+|Conclusion|~100|One paragraph|
+
+- Code excerpts as **text**, not screenshots (screenshotted code is ignored).
+- Screenshots of each feature, ideally before/after using debug toggles.
+- AI disclosure: say AI was used for planning and idea development, and show how you changed the plan (this v1→v2 change is a good example).
+
+## 6. Minimal UI (scoped down from v1)
+
+Keep it as a small, self-contained system: screen-space quads positioned in pixels, a bitmap font atlas (monospace grid), and immediate-mode buttons using the hot/active pattern. Draw it last, straight to the backbuffer with alpha blending and no depth. Convert sRGB colour-picker values to linear before output, because the backbuffer is sRGB. Settings sliders and the debug panel are nice-to-haves, not requirements.
+
+## 7. Submission checklist
+
+- [ ] Every row of §1 has code, a screenshot and a report section
+- [ ] Release exe runs from a clean folder (`resources/`, `levels/`, `scenarios/` next to it, and no dependency on VS's working directory)
+- [ ] VS solution + all source (or GitHub link) with comments throughout
+- [ ] No AI-generated code; this roadmap removed from the submission; AI planning disclosed
+- [ ] Any third-party code (GEMLoader, stb if approved) credited in the README and report
+- [ ] Report ≤ 4400 words, code in text format

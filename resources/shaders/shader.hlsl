@@ -22,6 +22,8 @@ struct VSInput
 {
     float3 position : POSITION;
     float3 normal : NORMAL;
+    float4 tangent : TANGENT;    //xyz = direction u increases, w = bitangent handedness
+    float2 texCoords : TEXCOORD; //tu, tv
 };
 
 //interpolated across each triangle on the way to the pixel shader
@@ -30,6 +32,8 @@ struct PSInput
     float4 position : SV_POSITION;
     float3 worldPos : WORLDPOS;
     float3 normal : NORMAL;
+    float4 tangent : TANGENT;
+    float2 texCoords : TEXCOORD;
     float4 colour : COLOUR;
 };
 
@@ -42,6 +46,12 @@ PSInput VSMain(VSInput input)
     //only the top left 3x3 of World, since a direction shouldn't be moved by the translation
     //this is only right for uniform scale, non-uniform scale needs the inverse transpose instead
     output.normal = mul((float3x3)World, input.normal);
+
+    //the tangent lies along the surface, so it's turned the same way as the normal
+    //w isn't a direction, it just says which way the bitangent points, so it's passed through untouched
+    output.tangent.xyz = mul((float3x3)World, input.tangent.xyz);
+    output.tangent.w = input.tangent.w;
+    output.texCoords = input.texCoords;
 
     output.colour = objectColour;
     return output;

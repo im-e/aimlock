@@ -4,8 +4,8 @@
 #include <cmath>
 #include <cstdio>
 
-static const char* SETTINGS_PATH = "settings.txt";
-static const char* SCORES_PATH = "scores.txt";
+static const char* SETTINGS_PATH = "aimlock/settings/settings.txt";
+static const char* SCORES_PATH = "aimlock/saves/scores.txt";
 
 //the rows on the settings screen, in order
 enum SettingRow { ROW_SENSITIVITY, ROW_YAW, ROW_DPI, ROW_FOV, ROW_COUNT };

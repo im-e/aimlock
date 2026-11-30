@@ -1,16 +1,33 @@
 #pragma once
 #include "Engine/Graphics/Core.h"
 #include "Engine/Maths/Vec3.h"
+#include "Engine/Maths/Vec4.h"
 #include "Engine/Maths/Matrix.h"
 #include <string>
 #include <vector>
 
+//same layout as the lecture's STATIC_VERTEX and GEMLoader's GEMStaticVertex
 struct Vertex
 {
     Vec3 position; //12 bytes
-    Vec3 normal;   //12 bytes -> 24 bytes per vertex
-    //uvs and tangents go here once textures are in
+    Vec3 normal;   //12 bytes
+    Vec4 tangent;  //16 bytes, xyz = direction u increases along the surface, w = +1/-1 handedness for the bitangent
+    float tu;      //4 bytes
+    float tv;      //4 bytes -> 48 bytes per vertex
 };
+static_assert(sizeof(Vertex) == 48, "Vertex has to match the input layout and the .gem vertex");
+
+//fills in a vertex, like the lecture's addVertex helper
+inline Vertex makeVertex(const Vec3& position, const Vec3& normal, const Vec4& tangent, float tu, float tv)
+{
+    Vertex v;
+    v.position = position;
+    v.normal = normal;
+    v.tangent = tangent;
+    v.tu = tu;
+    v.tv = tv;
+    return v;
+}
 
 //one part of a model (a GEMMesh in the file)
 //every part shares the mesh's vertex and index buffers, this just says which slice to draw

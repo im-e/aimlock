@@ -13,6 +13,8 @@ D3D12_INPUT_LAYOUT_DESC Mesh::inputLayout()
         //semantic  index  format                       slot  byte offset
         { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(Vertex, position), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
         { "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(Vertex, normal),   D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
+        { "TANGENT",  0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(Vertex, tangent), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
+        { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,    0, offsetof(Vertex, tu),       D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 }, //tu and tv sit next to each other, so one float2
     };
     return { elements, _countof(elements) };
 }
@@ -90,10 +92,12 @@ bool Mesh::loadGEM(Core* core, const std::string& filename)
 
         for (GEMLoader::GEMStaticVertex& sv : gm.verticesStatic)
         {
-            Vertex v;
-            v.position = Vec3(sv.position.x, sv.position.y, sv.position.z);
-            v.normal = Vec3(sv.normal.x, sv.normal.y, sv.normal.z);
-            vertices.push_back(v);
+            //copied field by field rather than memcpy'd, so nothing breaks quietly if either struct changes
+            vertices.push_back(makeVertex(
+                Vec3(sv.position.x, sv.position.y, sv.position.z),
+                Vec3(sv.normal.x, sv.normal.y, sv.normal.z),
+                Vec4(sv.tangent.x, sv.tangent.y, sv.tangent.z, sv.tangent.w),
+                sv.u, sv.v));
         }
 
         for (unsigned int index : gm.indices)
@@ -114,7 +118,7 @@ void Mesh::createSphere(Core* core, unsigned int rings, unsigned int segments)
     std::vector<unsigned int> indices;
 
     //rings go top to bottom (theta 0 -> PI), segments go round the middle (phi 0 -> 2PI)
-    //the first and last column of each ring sit in the same place so the seam can have its own uvs later
+    //the first and last column of each ring sit in the same place so the seam gets u = 1 on one side and u = 0 on the other
     for (unsigned int r = 0; r <= rings; r++)
     {
         float theta = PI * (float)r / (float)rings;
@@ -123,10 +127,17 @@ void Mesh::createSphere(Core* core, unsigned int rings, unsigned int segments)
             float phi = 2.0f * PI * (float)s / (float)segments;
             Vec3 p(sinf(theta) * cosf(phi), cosf(theta), sinf(theta) * sinf(phi));
 
-            Vertex v;
-            v.position = p;
-            v.normal = p; //on a unit sphere the normal is just the position
-            vertices.push_back(v);
+            //uvs wrap the texture round the sphere like a map: u goes round the middle, v from top (1) to bottom (0)
+            float tu = 1.0f - (float)s / (float)segments;
+            float tv = 1.0f - (float)r / (float)rings;
+
+            //the tangent points the way u increases. u goes down as phi goes up,
+            //so it's minus the derivative of the position with respect to phi (dropping sin(theta), it gets normalised anyway)
+            //this stays well defined at the poles, unlike the actual derivative which is zero there
+            Vec4 tangent(sinf(phi), 0.0f, -cosf(phi), 1.0f);
+
+            //on a unit sphere the normal is just the position
+            vertices.push_back(makeVertex(p, p, tangent, tu, tv));
         }
     }
 

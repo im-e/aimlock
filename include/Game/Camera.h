@@ -7,7 +7,6 @@
 #include <cmath>
 
 //the player's view in the aim trainer
-//you never move, you just stand in one spot and turn, so all this does is mouse look
 class Camera
 {
 public:
