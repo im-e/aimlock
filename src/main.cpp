@@ -5,6 +5,8 @@
 #include "Engine/Graphics/Shader.h"
 #include "Engine/Graphics/ShaderManager.h"
 #include "Engine/Graphics/PSOManager.h"
+#include "Engine/Graphics/Texture.h"
+#include "Engine/Graphics/Material.h"
 #include "Game/Game.h"
 #include <vector>
 #include <string>
@@ -28,9 +30,10 @@ struct Lighting
 
 //draws every object in the list with the default shader
 static void drawScene(Core& core, PSOManager& psos, Shader& shader, const Lighting& light,
-	const Camera& camera, const Matrix& projection, const std::vector<const GameObject*>& objects)
+	const Camera& camera, const Matrix& projection, const std::vector<const GameObject*>& objects,
+	const Material& defaultMaterial)
 {
-	psos.bind(&core, "Default"); //this sets the root signature, which clears the root arguments, so constants go after it
+	psos.bind(&core, "Default"); //only swaps the pso, the root signature was set once in beginFrame
 
 	//per frame values, the same for every object
 	shader.updateConstantPS("lightDirection", &light.direction);
@@ -54,7 +57,13 @@ static void drawScene(Core& core, PSOManager& psos, Shader& shader, const Lighti
 		shader.updateConstantVS("World", world.m);
 		shader.updateConstantVS("NormalMatrix", normalMatrix.m);
 		shader.updateConstantVS("objectColour", &object->colour);
+		shader.updateConstantVS("uvScale", object->uvScale);
 		shader.apply(&core); //uploads into the next ring buffer slot, so each draw keeps its own copy
+
+		//after the pso, before the draw. objects without one get plain white so their colour shows as it is
+		const Material* material = object->material ? object->material : &defaultMaterial;
+		material->bind(&core);
+
 		object->mesh->draw(&core);
 	}
 }
@@ -74,15 +83,40 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 		return 1;
 
 	PSOManager psos;
-	psos.createPSO(&core, "Default", *defaultShader, Mesh::inputLayout());
+	//solid lit objects, the PSODesc defaults (back face culling, depth test + write, opaque) are what we want
+	PSODesc defaultState;
+	defaultState.setShader(*defaultShader);
+	defaultState.inputLayout = Mesh::inputLayout();
+	psos.createPSO(&core, "Default", defaultState);
 
+	//Cube.gem has no uvs (all 0,0) and garbage tangents, so the box is built in code with the same size and origin
 	Mesh cubeMesh, sphereMesh;
-	if (!cubeMesh.loadGEM(&core, "resources/Models/Cube.gem"))
-		OutputDebugStringA("Cube.gem failed to load\n");
+	cubeMesh.createBox(&core);
 	sphereMesh.createSphere(&core, 16, 32);
 
+	//1x1 defaults, so every material always has both slots filled:
+	//white albedo (tint shows as it is) and a flat normal ((0,0,1) in tangent space, stored as 0.5,0.5,1)
+	const unsigned char white[4] = { 255, 255, 255, 255 };
+	const unsigned char flatNormal[4] = { 128, 128, 255, 255 };
+	Texture whiteTexture, flatNormalTexture;
+	whiteTexture.create(&core, white, 1, 1, TextureUsage::Colour);
+	flatNormalTexture.create(&core, flatNormal, 1, 1, TextureUsage::Data);
+
+	//floor tiles (ambientCG Tiles107). colour is sRGB, the normal map is data, and it's the DX one:
+	//d3d's v runs down the image, so its green channel points the right way for our tangent space (the GL one is flipped)
+	//if either fails to load it falls back to the defaults, so the floor still draws
+	Texture tileAlbedo, tileNormal;
+	if (!tileAlbedo.load(&core, "resources/textures/tiles/Tiles107_1K-PNG_Color.png", TextureUsage::Colour))
+		tileAlbedo.create(&core, white, 1, 1, TextureUsage::Colour);
+	if (!tileNormal.load(&core, "resources/textures/tiles/Tiles107_1K-PNG_NormalDX.png", TextureUsage::Data))
+		tileNormal.create(&core, flatNormal, 1, 1, TextureUsage::Data);
+
+	Material defaultMaterial, floorMaterial;
+	defaultMaterial.init(&core, "Default", &whiteTexture, &flatNormalTexture);
+	floorMaterial.init(&core, "Tiles", &tileAlbedo, &tileNormal);
+
 	Game game;
-	game.init(win, &cubeMesh, &sphereMesh);
+	game.init(win, &cubeMesh, &sphereMesh, &floorMaterial);
 
 	Lighting light;
 	Color clearColour = { 0.1f, 0.1f, 0.12f, 1.0f };
@@ -115,7 +149,8 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 		game.getDrawList(drawList);
 
 		core.beginFrame(clearColour);
-		drawScene(core, psos, *defaultShader, light, game.getCamera(), game.getCamera().getProjection(aspect), drawList);
+		drawScene(core, psos, *defaultShader, light, game.getCamera(), game.getCamera().getProjection(aspect), drawList,
+			defaultMaterial);
 		core.finishFrame();
 	}
 
@@ -123,6 +158,10 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
 
 	cubeMesh.release();
 	sphereMesh.release();
+	whiteTexture.release();
+	flatNormalTexture.release();
+	tileAlbedo.release();
+	tileNormal.release();
 	psos.release();
 	shaders.release();
 	core.release(); //last, since everything else was made from the device

@@ -1,4 +1,5 @@
 #include "Engine/Graphics/Core.h"
+#include "Engine/Graphics/Shader.h" //root signature layout constants
 
 void Core::init(HWND hwnd, int _width, int _height)
 {
@@ -31,6 +32,7 @@ void Core::init(HWND hwnd, int _width, int _height)
     createCommandLists();
     createBackbufferViews();
     createDepthBuffer();
+    createSRVHeap();
 
     //a fence is a 64 bit counter both the cpu and gpu can see, used to wait for the gpu to catch up
     for (int i = 0; i < BUFFER_COUNT; i++)
@@ -188,27 +190,118 @@ void Core::createDepthBuffer()
     device->CreateDepthStencilView(dsv, &depthStencilDesc, dsvHandle);
 }
 
+void Core::createSRVHeap()
+{
+    srvHeap.init(device, SRV_HEAP_SIZE);
+
+    //the first few slots hold null views. reading one gives 0 (black), so the tables are always
+    //pointing somewhere valid even before any textures are loaded
+    nullMaterialTable = srvHeap.allocate(MATERIAL_TABLE_SIZE);
+    nullFrameTable = srvHeap.allocate(FRAME_TABLE_SIZE);
+
+    D3D12_SHADER_RESOURCE_VIEW_DESC nullTexture = {};
+    nullTexture.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    nullTexture.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+    nullTexture.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    nullTexture.Texture2D.MipLevels = 1;
+    for (UINT i = 0; i < MATERIAL_TABLE_SIZE; i++)
+        device->CreateShaderResourceView(nullptr, &nullTexture, nullMaterialTable.cpu(i));
+
+    D3D12_SHADER_RESOURCE_VIEW_DESC nullCube = {};
+    nullCube.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    nullCube.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE; //the view type has to match what the shader declares
+    nullCube.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    nullCube.TextureCube.MipLevels = 1;
+    device->CreateShaderResourceView(nullptr, &nullCube, nullFrameTable.cpu(0));
+}
+
 void Core::createRootSignature()
 {
-    //root parameters are the slots the shaders read from
-    //0: vertex shader constant buffer (b0), 1: pixel shader constant buffer (b1)
-    //textures will need descriptor tables and samplers adding here
-    D3D12_ROOT_PARAMETER params[2] = {};
+    //root parameters are the slots the shaders read from, the full layout is written out in Shader.h
+    D3D12_ROOT_PARAMETER params[ROOT_PARAMETER_COUNT] = {};
 
-    params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-    params[0].Descriptor.ShaderRegister = 0; //register(b0)
-    params[0].Descriptor.RegisterSpace = 0;
-    params[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+    //0: per object constants, b0, vertex shader
+    params[VS_CBV_ROOT_INDEX].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+    params[VS_CBV_ROOT_INDEX].Descriptor.ShaderRegister = VS_CBV_REGISTER;
+    params[VS_CBV_ROOT_INDEX].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
 
-    params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-    params[1].Descriptor.ShaderRegister = 1; //register(b1)
-    params[1].Descriptor.RegisterSpace = 0;
-    params[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+    //1: per frame constants, b1, pixel shader
+    params[PS_CBV_ROOT_INDEX].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+    params[PS_CBV_ROOT_INDEX].Descriptor.ShaderRegister = PS_CBV_REGISTER;
+    params[PS_CBV_ROOT_INDEX].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+    //2: material table, t0 albedo + t1 normal. changes per draw, so it's one pointer into the heap
+    D3D12_DESCRIPTOR_RANGE materialRange = {};
+    materialRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+    materialRange.NumDescriptors = MATERIAL_TABLE_SIZE;
+    materialRange.BaseShaderRegister = MATERIAL_ALBEDO_REGISTER;
+    materialRange.OffsetInDescriptorsFromTableStart = 0;
+    params[MATERIAL_TABLE_ROOT_INDEX].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+    params[MATERIAL_TABLE_ROOT_INDEX].DescriptorTable.NumDescriptorRanges = 1;
+    params[MATERIAL_TABLE_ROOT_INDEX].DescriptorTable.pDescriptorRanges = &materialRange;
+    params[MATERIAL_TABLE_ROOT_INDEX].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+    //3: per frame table, t2 sky cubemap. set once a frame
+    D3D12_DESCRIPTOR_RANGE frameRange = {};
+    frameRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+    frameRange.NumDescriptors = FRAME_TABLE_SIZE;
+    frameRange.BaseShaderRegister = SKY_CUBEMAP_REGISTER;
+    frameRange.OffsetInDescriptorsFromTableStart = 0;
+    params[FRAME_TABLE_ROOT_INDEX].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+    params[FRAME_TABLE_ROOT_INDEX].DescriptorTable.NumDescriptorRanges = 1;
+    params[FRAME_TABLE_ROOT_INDEX].DescriptorTable.pDescriptorRanges = &frameRange;
+    params[FRAME_TABLE_ROOT_INDEX].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+    //4: bone matrices, b2, vertex shader. reserved, nothing sets it yet
+    params[BONE_CBV_ROOT_INDEX].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+    params[BONE_CBV_ROOT_INDEX].Descriptor.ShaderRegister = BONE_CBV_REGISTER;
+    params[BONE_CBV_ROOT_INDEX].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+
+    //5: instance buffer, t3, vertex shader. a root srv can only be a plain/structured buffer, not a texture
+    params[INSTANCE_SRV_ROOT_INDEX].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+    params[INSTANCE_SRV_ROOT_INDEX].Descriptor.ShaderRegister = INSTANCE_SRV_REGISTER;
+    params[INSTANCE_SRV_ROOT_INDEX].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+
+    //static samplers are baked into the root signature, so they don't need heap slots
+    D3D12_STATIC_SAMPLER_DESC samplers[3] = {};
+    for (D3D12_STATIC_SAMPLER_DESC& s : samplers)
+    {
+        s.MipLODBias = 0.0f;
+        s.MaxAnisotropy = 1;
+        s.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
+        s.BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_BLACK;
+        s.MinLOD = 0.0f;
+        s.MaxLOD = D3D12_FLOAT32_MAX;
+        s.RegisterSpace = 0;
+        s.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+    }
+
+    //s0: anisotropic + wrap, for textures on surfaces seen at a glancing angle (floors, walls)
+    samplers[0].Filter = D3D12_FILTER_ANISOTROPIC;
+    samplers[0].MaxAnisotropy = 16;
+    samplers[0].AddressU = samplers[0].AddressV = samplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+    samplers[0].ShaderRegister = SAMPLER_ANISOTROPIC_WRAP;
+
+    //s1: linear + clamp, for the sky and anything that shouldn't bleed across its edges
+    samplers[1].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+    samplers[1].AddressU = samplers[1].AddressV = samplers[1].AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+    samplers[1].ShaderRegister = SAMPLER_LINEAR_CLAMP;
+
+    //s2: point + clamp, for the ui and font atlas so pixel art and glyph edges stay crisp
+    samplers[2].Filter = D3D12_FILTER_MIN_MAG_MIP_POINT;
+    samplers[2].AddressU = samplers[2].AddressV = samplers[2].AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+    samplers[2].ShaderRegister = SAMPLER_POINT_CLAMP;
 
     D3D12_ROOT_SIGNATURE_DESC desc = {};
     desc.NumParameters = _countof(params);
     desc.pParameters = params;
-    desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
+    desc.NumStaticSamplers = _countof(samplers);
+    desc.pStaticSamplers = samplers;
+    //we never use hull/domain/geometry shaders, saying so lets the driver skip them
+    desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT |
+        D3D12_ROOT_SIGNATURE_FLAG_DENY_HULL_SHADER_ROOT_ACCESS |
+        D3D12_ROOT_SIGNATURE_FLAG_DENY_DOMAIN_SHADER_ROOT_ACCESS |
+        D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS;
 
     ID3DBlob* serialized = nullptr;
     ID3DBlob* errors = nullptr;
@@ -223,10 +316,9 @@ void Core::createRootSignature()
     if (errors) errors->Release();
 }
 
-void Core::uploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size,
-    D3D12_RESOURCE_STATES targetState, D3D12_PLACED_SUBRESOURCE_FOOTPRINT* texFootprint)
+//temporary buffer in the upload heap (cpu can write it, gpu can read it), released once the copy has finished
+static ID3D12Resource* createUploadBuffer(ID3D12Device5* device, UINT64 size)
 {
-    //temporary buffer in the upload heap (cpu can write it, gpu can read it)
     D3D12_HEAP_PROPERTIES heapProps = {};
     heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
 
@@ -243,6 +335,13 @@ void Core::uploadResource(ID3D12Resource* dstResource, const void* data, unsigne
     ID3D12Resource* uploadBuffer = nullptr;
     CHECK(device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &bufferDesc,
         D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&uploadBuffer)));
+    return uploadBuffer;
+}
+
+void Core::uploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size,
+    D3D12_RESOURCE_STATES targetState)
+{
+    ID3D12Resource* uploadBuffer = createUploadBuffer(device, size);
 
     //copy the cpu data into it
     void* mapped = nullptr;
@@ -253,29 +352,72 @@ void Core::uploadResource(ID3D12Resource* dstResource, const void* data, unsigne
 
     //get the gpu to copy it across into the fast default heap resource
     resetCommandList();
-    if (texFootprint != nullptr) //textures, will need looping over every mip once those are in
+    getCommandList()->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
+
+    //switch it from "being copied into" to whatever it's actually for
+    //(buffers are made in COMMON and get promoted to COPY_DEST automatically by the copy)
+    Barrier::add(dstResource, D3D12_RESOURCE_STATE_COPY_DEST, targetState, getCommandList());
+
+    //submit and wait, the upload buffer can only go once the gpu is done with it
+    runCommandList();
+    flushGraphicsQueue();
+    uploadBuffer->Release();
+}
+
+void Core::uploadTexture(ID3D12Resource* dstResource, const std::vector<const void*>& subresources,
+    D3D12_RESOURCE_STATES targetState)
+{
+    D3D12_RESOURCE_DESC desc = dstResource->GetDesc();
+    UINT count = (UINT)subresources.size();
+
+    //ask the device how it wants each mip laid out in a buffer:
+    //  layouts[i].Offset          where mip i starts (512 byte aligned)
+    //  layouts[i].Footprint       its size and RowPitch (each row padded up to a multiple of 256 bytes)
+    //  numRows / rowSizes         how many rows it has and how many bytes of each row are real pixels
+    //  totalBytes                 how big the whole upload buffer has to be, padding included
+    std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> layouts(count);
+    std::vector<UINT> numRows(count);
+    std::vector<UINT64> rowSizes(count);
+    UINT64 totalBytes = 0;
+    device->GetCopyableFootprints(&desc, 0, count, 0, layouts.data(), numRows.data(), rowSizes.data(), &totalBytes);
+
+    ID3D12Resource* uploadBuffer = createUploadBuffer(device, totalBytes);
+
+    //copy row by row: the source rows are tightly packed but the destination rows are RowPitch apart,
+    //so one big memcpy would shear the image diagonally
+    unsigned char* mapped = nullptr;
+    D3D12_RANGE readRange = { 0, 0 };
+    CHECK(uploadBuffer->Map(0, &readRange, (void**)&mapped));
+    for (UINT i = 0; i < count; i++)
+    {
+        const unsigned char* src = (const unsigned char*)subresources[i];
+        unsigned char* dst = mapped + layouts[i].Offset;
+        size_t rowBytes = (size_t)rowSizes[i];
+        for (UINT row = 0; row < numRows[i]; row++)
+            memcpy(dst + (size_t)row * layouts[i].Footprint.RowPitch, src + row * rowBytes, rowBytes);
+    }
+    uploadBuffer->Unmap(0, nullptr);
+
+    //one CopyTextureRegion per mip, each reading its own footprint out of the shared upload buffer
+    resetCommandList();
+    for (UINT i = 0; i < count; i++)
     {
         D3D12_TEXTURE_COPY_LOCATION src = {};
         src.pResource = uploadBuffer;
         src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-        src.PlacedFootprint = *texFootprint;
+        src.PlacedFootprint = layouts[i];
 
         D3D12_TEXTURE_COPY_LOCATION dst = {};
         dst.pResource = dstResource;
         dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-        dst.SubresourceIndex = 0;
+        dst.SubresourceIndex = i;
 
         getCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
     }
-    else //buffers (vertices, indices etc)
-    {
-        getCommandList()->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
-    }
 
-    //switch it from "being copied into" to whatever it's actually for
+    //every mip moves to the shader-readable state together (the barrier covers ALL_SUBRESOURCES)
     Barrier::add(dstResource, D3D12_RESOURCE_STATE_COPY_DEST, targetState, getCommandList());
 
-    //submit and wait, the upload buffer can only go once the gpu is done with it
     runCommandList();
     flushGraphicsQueue();
     uploadBuffer->Release();
@@ -316,6 +458,19 @@ void Core::beginFrame(Color clearColor)
     rtvHandle.ptr += frameIndex * device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 
     resetCommandList();
+
+    //bind the shader-visible heap once for the whole frame, switching heaps mid-frame can stall the gpu
+    //it has to be bound before any descriptor table is set
+    ID3D12DescriptorHeap* heaps[] = { srvHeap.heap };
+    getCommandList()->SetDescriptorHeaps(_countof(heaps), heaps);
+
+    //there's only one root signature, so it's set here once instead of every time a pso is bound
+    //(setting it clears every root argument, which made the order of calls matter)
+    getCommandList()->SetGraphicsRootSignature(rootSignature);
+    //start both tables on the null views, a draw that has a material or a sky swaps them for real ones
+    getCommandList()->SetGraphicsRootDescriptorTable(MATERIAL_TABLE_ROOT_INDEX, nullMaterialTable.gpu());
+    getCommandList()->SetGraphicsRootDescriptorTable(FRAME_TABLE_ROOT_INDEX, nullFrameTable.gpu());
+
     //switch the buffer from "being shown" to "being drawn to"
     Barrier::add(backbuffers[frameIndex], D3D12_RESOURCE_STATE_PRESENT,
         D3D12_RESOURCE_STATE_RENDER_TARGET,
@@ -354,6 +509,7 @@ void Core::release()
     flushGraphicsQueue(); //never free something the gpu might still be using
 
     safeRelease(rootSignature);
+    srvHeap.release();
 
     safeRelease(dsv);
     safeRelease(dsvHeap);

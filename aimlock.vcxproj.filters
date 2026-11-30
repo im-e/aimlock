@@ -46,6 +46,9 @@
     <Filter Include="include\Game\Scenarios">
       <UniqueIdentifier>{c47a19f2-6d85-4e3b-b072-19ad5e8f3c61}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\Engine\External">
+      <UniqueIdentifier>{5e2b9c71-3f4a-4d86-b1e0-7a93c6d2f815}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\Engine\Platform">
       <UniqueIdentifier>{ed86876d-fbd3-4d04-9b4b-9d24d9f6c9ba}</UniqueIdentifier>
     </Filter>
@@ -63,7 +66,7 @@
     <ClCompile Include="src\Game\Settings.cpp">
       <Filter>src\Game</Filter>
     </ClCompile>
-    <ClCompile Include="src\Game\ScoreBoard.cpp">
+    <ClCompile Include="src\Game\Scoreboard.cpp">
       <Filter>src\Game</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Scenarios\ControlsphereScenario.cpp">
@@ -84,6 +87,12 @@
     <ClCompile Include="src\Engine\Graphics\Core.cpp">
       <Filter>src\Engine\Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="src\Engine\Graphics\Texture.cpp">
+      <Filter>src\Engine\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Engine\External\stb_image.cpp">
+      <Filter>src\Engine\External</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\Game\Camera.h">
@@ -101,7 +110,7 @@
     <ClInclude Include="include\Game\Settings.h">
       <Filter>include\Game</Filter>
     </ClInclude>
-    <ClInclude Include="include\Game\ScoreBoard.h">
+    <ClInclude Include="include\Game\Scoreboard.h">
       <Filter>include\Game</Filter>
     </ClInclude>
     <ClInclude Include="include\Game\Scenario.h">
@@ -151,6 +160,15 @@
     </ClInclude>
     <ClInclude Include="include\Engine\External\GEMLoader.h">
       <Filter>include\Engine\External</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Engine\External\stb_image.h">
+      <Filter>include\Engine\External</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Engine\Graphics\Texture.h">
+      <Filter>include\Engine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Engine\Graphics\Material.h">
+      <Filter>include\Engine\Graphics</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

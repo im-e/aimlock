@@ -127,14 +127,16 @@ void Mesh::createSphere(Core* core, unsigned int rings, unsigned int segments)
             float phi = 2.0f * PI * (float)s / (float)segments;
             Vec3 p(sinf(theta) * cosf(phi), cosf(theta), sinf(theta) * sinf(phi));
 
-            //uvs wrap the texture round the sphere like a map: u goes round the middle, v from top (1) to bottom (0)
+            //uvs wrap the texture round the sphere like a map: u goes round the middle, v from top (0) to bottom (1)
+            //d3d puts v = 0 at the top row of the image, so this way up the texture isn't upside down
             float tu = 1.0f - (float)s / (float)segments;
-            float tv = 1.0f - (float)r / (float)rings;
+            float tv = (float)r / (float)rings;
 
             //the tangent points the way u increases. u goes down as phi goes up,
             //so it's minus the derivative of the position with respect to phi (dropping sin(theta), it gets normalised anyway)
             //this stays well defined at the poles, unlike the actual derivative which is zero there
-            Vec4 tangent(sinf(phi), 0.0f, -cosf(phi), 1.0f);
+            //cross(normal, tangent) points up the sphere but v increases downwards, so w = -1 flips the bitangent
+            Vec4 tangent(sinf(phi), 0.0f, -cosf(phi), -1.0f);
 
             //on a unit sphere the normal is just the position
             vertices.push_back(makeVertex(p, p, tangent, tu, tv));
@@ -158,6 +160,47 @@ void Mesh::createSphere(Core* core, unsigned int rings, unsigned int segments)
             indices.push_back(bottomLeft + 1);
             indices.push_back(bottomLeft);
         }
+    }
+
+    subMeshes.clear();
+    init(core, vertices.data(), (unsigned int)vertices.size(),
+        indices.data(), (unsigned int)indices.size());
+}
+
+void Mesh::createBox(Core* core)
+{
+    //each face has its own 4 vertices, corners can't be shared because every face needs its own normal, tangent and uvs
+    //per face: the outward normal, the way u increases (tangent) and the way v increases (down the image)
+    //they're picked so tangent x down = normal, which makes the corners below go clockwise seen from outside
+    //(d3d's front face), and cross(normal, tangent) = down, so w is +1 on every face
+    struct Face { Vec3 normal, tangent, down; };
+    const Face faces[6] =
+    {
+        { Vec3(0, 0, -1), Vec3(1, 0, 0),  Vec3(0, -1, 0) }, //-z (front, the side facing the player at the start)
+        { Vec3(0, 0, 1),  Vec3(-1, 0, 0), Vec3(0, -1, 0) }, //+z
+        { Vec3(1, 0, 0),  Vec3(0, 0, 1),  Vec3(0, -1, 0) }, //+x
+        { Vec3(-1, 0, 0), Vec3(0, 0, -1), Vec3(0, -1, 0) }, //-x
+        { Vec3(0, 1, 0),  Vec3(1, 0, 0),  Vec3(0, 0, -1) }, //+y, top of the image is the far (+z) edge
+        { Vec3(0, -1, 0), Vec3(1, 0, 0),  Vec3(0, 0, 1) },  //-y
+    };
+    const Vec3 boxCentre(0.0f, 0.5f, 0.0f); //sits on y = 0 like Cube.gem, so existing positions and scales don't move
+    const float corners[4][2] = { {0, 0}, {1, 0}, {1, 1}, {0, 1} }; //top left, top right, bottom right, bottom left
+
+    std::vector<Vertex> vertices;
+    std::vector<unsigned int> indices;
+    for (const Face& f : faces)
+    {
+        unsigned int first = (unsigned int)vertices.size();
+        Vec3 faceCentre = boxCentre + f.normal * 0.5f;
+        for (const auto& c : corners)
+        {
+            float tu = c[0], tv = c[1];
+            Vec3 p = faceCentre + f.tangent * (tu - 0.5f) + f.down * (tv - 0.5f);
+            vertices.push_back(makeVertex(p, f.normal, Vec4(f.tangent, 1.0f), tu, tv));
+        }
+        //two clockwise triangles: TL TR BR, TL BR BL
+        indices.push_back(first + 0); indices.push_back(first + 1); indices.push_back(first + 2);
+        indices.push_back(first + 0); indices.push_back(first + 2); indices.push_back(first + 3);
     }
 
     subMeshes.clear();

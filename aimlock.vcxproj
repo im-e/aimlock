@@ -147,20 +147,22 @@
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\Game\Game.cpp" />
     <ClCompile Include="src\Game\Settings.cpp" />
-    <ClCompile Include="src\Game\ScoreBoard.cpp" />
+    <ClCompile Include="src\Game\Scoreboard.cpp" />
     <ClCompile Include="src\Game\Scenarios\ControlsphereScenario.cpp" />
     <ClCompile Include="src\Engine\Graphics\Mesh.cpp" />
     <ClCompile Include="src\Engine\Graphics\PSOManager.cpp" />
     <ClCompile Include="src\Engine\Graphics\Shader.cpp" />
     <ClCompile Include="src\Engine\Platform\Window.cpp" />
     <ClCompile Include="src\Engine\Graphics\Core.cpp" />
+    <ClCompile Include="src\Engine\Graphics\Texture.cpp" />
+    <ClCompile Include="src\Engine\External\stb_image.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\Game\Camera.h" />
     <ClInclude Include="include\Game\Game.h" />
     <ClInclude Include="include\Game\GameState.h" />
     <ClInclude Include="include\Game\Settings.h" />
-    <ClInclude Include="include\Game\ScoreBoard.h" />
+    <ClInclude Include="include\Game\Scoreboard.h" />
     <ClInclude Include="include\Game\Scenario.h" />
     <ClInclude Include="include\Game\Scenarios\ControlsphereScenario.h" />
     <ClInclude Include="include\Game\GameObject.h" />
@@ -178,6 +180,9 @@
     <ClInclude Include="include\Engine\Maths\MathUtils.h" />
     <ClInclude Include="include\Engine\Maths\Color.h" />
     <ClInclude Include="include\Engine\External\GEMLoader.h" />
+    <ClInclude Include="include\Engine\External\stb_image.h" />
+    <ClInclude Include="include\Engine\Graphics\Texture.h" />
+    <ClInclude Include="include\Engine\Graphics\Material.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="aimlock.slnx" />

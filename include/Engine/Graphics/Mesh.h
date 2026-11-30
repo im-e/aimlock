@@ -6,18 +6,18 @@
 #include <string>
 #include <vector>
 
-//same layout as the lecture's STATIC_VERTEX and GEMLoader's GEMStaticVertex
+
 struct Vertex
 {
     Vec3 position; //12 bytes
     Vec3 normal;   //12 bytes
-    Vec4 tangent;  //16 bytes, xyz = direction u increases along the surface, w = +1/-1 handedness for the bitangent
+    Vec4 tangent;  //16 bytes, xyz = direction u increases along the surface, w = +1/-1 handedness:
+                   //cross(normal, tangent.xyz) * w points the way v increases (down the image, d3d uvs start top left)
     float tu;      //4 bytes
     float tv;      //4 bytes -> 48 bytes per vertex
 };
 static_assert(sizeof(Vertex) == 48, "Vertex has to match the input layout and the .gem vertex");
 
-//fills in a vertex, like the lecture's addVertex helper
 inline Vertex makeVertex(const Vec3& position, const Vec3& normal, const Vec4& tangent, float tu, float tv)
 {
     Vertex v;
@@ -55,6 +55,9 @@ public:
         const unsigned int* indices, unsigned int numIndices);
     bool loadGEM(Core* core, const std::string& filename);
     void createSphere(Core* core, unsigned int rings, unsigned int segments); //unit sphere (radius 1) for targets
+    //unit box with proper uvs and tangents, same extents as Cube.gem (x and z -0.5..0.5, y 0..1, so it sits on its origin)
+    //Cube.gem itself has every uv at 0,0 and uninitialised tangents (0xCDCDCDCD), so it can't be textured
+    void createBox(Core* core);
 
     void draw(Core* core); //draws every part, the caller binds the constant buffers first
     void drawSubMesh(Core* core, unsigned int index);

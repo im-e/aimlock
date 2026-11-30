@@ -1,10 +1,54 @@
 #include "Engine/Graphics/PSOManager.h"
 
-void PSOManager::createPSO(Core* core, const std::string& name, ID3DBlob* vs, ID3DBlob* ps, D3D12_INPUT_LAYOUT_DESC layout)
+//turns a BlendMode into the settings for one render target
+static D3D12_RENDER_TARGET_BLEND_DESC makeBlend(BlendMode mode)
+{
+    //opaque: src * 1 + dest * 0, i.e. blending off
+    D3D12_RENDER_TARGET_BLEND_DESC rt =
+    {
+        FALSE, FALSE,
+        D3D12_BLEND_ONE, D3D12_BLEND_ZERO, D3D12_BLEND_OP_ADD,
+        D3D12_BLEND_ONE, D3D12_BLEND_ZERO, D3D12_BLEND_OP_ADD,
+        D3D12_LOGIC_OP_NOOP,
+        D3D12_COLOR_WRITE_ENABLE_ALL
+    };
+
+    switch (mode)
+    {
+    case BlendMode::Alpha:
+        //colour = src * srcAlpha + dest * (1 - srcAlpha)
+        rt.BlendEnable = TRUE;
+        rt.SrcBlend = D3D12_BLEND_SRC_ALPHA;
+        rt.DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
+        rt.SrcBlendAlpha = D3D12_BLEND_ONE;
+        rt.DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA;
+        break;
+    case BlendMode::Additive:
+        //colour = src * srcAlpha + dest, only ever brightens. alpha channel left as it was
+        rt.BlendEnable = TRUE;
+        rt.SrcBlend = D3D12_BLEND_SRC_ALPHA;
+        rt.DestBlend = D3D12_BLEND_ONE;
+        rt.SrcBlendAlpha = D3D12_BLEND_ZERO;
+        rt.DestBlendAlpha = D3D12_BLEND_ONE;
+        break;
+    case BlendMode::Opaque:
+    default:
+        break;
+    }
+    return rt;
+}
+
+void PSOManager::createPSO(Core* core, const std::string& name, const PSODesc& state)
 {
     //avoid creating the same state twice
     if (psos.find(name) != psos.end())
         return;
+
+    if (!state.vs || !state.ps)
+    {
+        OutputDebugStringA(("PSOManager: " + name + " is missing a shader\n").c_str());
+        return;
+    }
 
     //fills in the D3D12_GRAPHICS_PIPELINE_STATE_DESC
     //each part maps onto a stage of the pipeline
@@ -13,14 +57,14 @@ void PSOManager::createPSO(Core* core, const std::string& name, ID3DBlob* vs, ID
 
     //which inputs and which programs
     desc.pRootSignature = core->rootSignature;
-    desc.InputLayout = layout;
-    desc.VS = { vs->GetBufferPointer(), vs->GetBufferSize() };
-    desc.PS = { ps->GetBufferPointer(), ps->GetBufferSize() };
+    desc.InputLayout = state.inputLayout;
+    desc.VS = { state.vs->GetBufferPointer(), state.vs->GetBufferSize() };
+    desc.PS = { state.ps->GetBufferPointer(), state.ps->GetBufferSize() };
 
     //rasterizer settings
     D3D12_RASTERIZER_DESC rasterDesc = {};
-    rasterDesc.FillMode = D3D12_FILL_MODE_SOLID; //WIREFRAME is handy for debugging
-    rasterDesc.CullMode = D3D12_CULL_MODE_BACK;  //skip triangles facing away from the camera
+    rasterDesc.FillMode = state.fill;
+    rasterDesc.CullMode = state.cull;
     rasterDesc.FrontCounterClockwise = FALSE;
     rasterDesc.DepthBias = D3D12_DEFAULT_DEPTH_BIAS;
     rasterDesc.DepthBiasClamp = D3D12_DEFAULT_DEPTH_BIAS_CLAMP;
@@ -32,11 +76,11 @@ void PSOManager::createPSO(Core* core, const std::string& name, ID3DBlob* vs, ID
     rasterDesc.ConservativeRaster = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF;
     desc.RasterizerState = rasterDesc;
 
-    //depth test
+    //depth test. with the test off nothing gets written either, so depthWrite only matters when it's on
     D3D12_DEPTH_STENCIL_DESC depthStencilDesc = {};
-    depthStencilDesc.DepthEnable = TRUE;
-    depthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
-    depthStencilDesc.DepthFunc = D3D12_COMPARISON_FUNC_LESS;
+    depthStencilDesc.DepthEnable = state.depthTest ? TRUE : FALSE;
+    depthStencilDesc.DepthWriteMask = state.depthWrite ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+    depthStencilDesc.DepthFunc = state.depthFunc;
     depthStencilDesc.StencilEnable = FALSE;
     //valid stencil values even though it's off, so turning it on later can't use garbage
     const D3D12_DEPTH_STENCILOP_DESC defaultStencilOp =
@@ -47,39 +91,27 @@ void PSOManager::createPSO(Core* core, const std::string& name, ID3DBlob* vs, ID
     depthStencilDesc.BackFace = defaultStencilOp;
     desc.DepthStencilState = depthStencilDesc;
 
-    //blending: off, but every render target gets valid defaults (src * 1 + dest * 0)
+    //blending, every render target gets valid values even though we only draw to one
     D3D12_BLEND_DESC blendDesc = {};
     blendDesc.AlphaToCoverageEnable = FALSE;
     blendDesc.IndependentBlendEnable = FALSE;
-    const D3D12_RENDER_TARGET_BLEND_DESC defaultRenderTargetBlend =
-    {
-        FALSE, FALSE,
-        D3D12_BLEND_ONE, D3D12_BLEND_ZERO, D3D12_BLEND_OP_ADD,
-        D3D12_BLEND_ONE, D3D12_BLEND_ZERO, D3D12_BLEND_OP_ADD,
-        D3D12_LOGIC_OP_NOOP,
-        D3D12_COLOR_WRITE_ENABLE_ALL
-    };
+    const D3D12_RENDER_TARGET_BLEND_DESC rtBlend = makeBlend(state.blend);
     for (int i = 0; i < D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT; i++)
-        blendDesc.RenderTarget[i] = defaultRenderTargetBlend;
+        blendDesc.RenderTarget[i] = rtBlend;
     desc.BlendState = blendDesc;
 
     //what we're drawing and what we're drawing into
     desc.SampleMask = UINT_MAX;
     desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
     desc.NumRenderTargets = 1;
-    desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; //matches the rtv
-    desc.DSVFormat = DXGI_FORMAT_D32_FLOAT; //matches depth buffer
+    desc.RTVFormats[0] = state.rtFormat;
+    desc.DSVFormat = state.dsvFormat;
     desc.SampleDesc.Count = 1;
 
     //create the state and store it under its name
     ID3D12PipelineState* pso = nullptr;
     CHECK(core->device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pso)));
     psos.insert({ name, pso });
-}
-
-void PSOManager::createPSO(Core* core, const std::string& name, Shader& shader, D3D12_INPUT_LAYOUT_DESC layout)
-{
-    createPSO(core, name, shader.vs, shader.ps, layout);
 }
 
 void PSOManager::bind(Core* core, const std::string& name)
@@ -91,7 +123,6 @@ void PSOManager::bind(Core* core, const std::string& name)
         OutputDebugStringA(("PSOManager: no pso called " + name + "\n").c_str());
         return;
     }
-    core->getCommandList()->SetGraphicsRootSignature(core->rootSignature);
     core->getCommandList()->SetPipelineState(it->second);
 }
 

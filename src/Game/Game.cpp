@@ -10,13 +10,13 @@ static const char* SCORES_PATH = "aimlock/saves/scores.txt";
 //the rows on the settings screen, in order
 enum SettingRow { ROW_SENSITIVITY, ROW_YAW, ROW_DPI, ROW_FOV, ROW_COUNT };
 
-void Game::init(Window& win, Mesh* cubeMesh, Mesh* sphereMesh)
+void Game::init(Window& win, Mesh* cubeMesh, Mesh* sphereMesh, Material* floorMaterial)
 {
     settings.load(SETTINGS_PATH);
     camera.applySettings(settings);
     scores.load(SCORES_PATH);
 
-    buildRoom(cubeMesh);
+    buildRoom(cubeMesh, floorMaterial);
 
     //every scenario gets made once here, adding a new one is just another push_back
     scenarios.push_back(std::make_unique<ControlsphereScenario>(sphereMesh, camera.position));
@@ -24,14 +24,21 @@ void Game::init(Window& win, Mesh* cubeMesh, Mesh* sphereMesh)
     changeState(GameState::MainMenu, win);
 }
 
-void Game::buildRoom(Mesh* cubeMesh)
+void Game::buildRoom(Mesh* cubeMesh, Material* floorMaterial)
 {
-    //placeholder room out of stretched cubes
+    //placeholder room out of stretched cubes, replaced by levels/gym.lvl on day 3
     room.clear();
-    room.push_back(GameObject("Floor", cubeMesh, Vec3(0.0f, -0.1f, 0.0f), Vec3(30.0f, 0.1f, 30.0f),
-        Vec3(0, 0, 0), Color(0.35f, 0.35f, 0.38f, 1.0f)));
-    room.push_back(GameObject("BackWall", cubeMesh, Vec3(0.0f, 4.0f, 30.0f), Vec3(15.0f, 5.0f, 0.1f),
-        Vec3(0, 0, 0), Color(0.45f, 0.45f, 0.5f, 1.0f)));
+
+    //30 x 30 m tiled floor. the texture is 8 x 8 tiles repeated every 2 m, so each tile is 25 cm
+    GameObject floor("Floor", cubeMesh, Vec3(0.0f, -0.1f, 0.0f), Vec3(30.0f, 0.1f, 30.0f),
+        Vec3(0, 0, 0), Color(1.0f, 1.0f, 1.0f, 1.0f));
+    floor.material = floorMaterial;
+    floor.uvScale[0] = floor.uvScale[1] = 15.0f;
+    room.push_back(floor);
+
+    GameObject backWall("BackWall", cubeMesh, Vec3(0.0f, 4.0f, 30.0f), Vec3(15.0f, 5.0f, 0.1f),
+        Vec3(0, 0, 0), Color(0.45f, 0.45f, 0.5f, 1.0f));
+    room.push_back(backWall);
 }
 
 //---------------------------------------------------------------------------------------------

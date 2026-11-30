@@ -18,7 +18,7 @@ public:
     static constexpr float COUNTDOWN_LENGTH = 3.0f; //seconds
     static constexpr int LEADERBOARD_SIZE = 10;
 
-    void init(Window& win, Mesh* cubeMesh, Mesh* sphereMesh);
+    void init(Window& win, Mesh* cubeMesh, Mesh* sphereMesh, Material* floorMaterial);
     void update(Window& win, float dt);
 
     //fills the list with everything that should be drawn this frame
@@ -67,7 +67,7 @@ private:
     void updatePaused(Window& win);
     void updateResults(Window& win);
 
-    void buildRoom(Mesh* cubeMesh);
+    void buildRoom(Mesh* cubeMesh, Material* floorMaterial);
     void startRun(Window& win);
     void finishRun(Window& win);
     void changeSetting(int direction, bool bigStep);

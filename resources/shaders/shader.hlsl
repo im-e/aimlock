@@ -5,7 +5,8 @@ cbuffer PerObject : register(b0) //root index 0, vertex shader
     row_major float4x4 WVP;   //model -> clip space
     row_major float4x4 World; //model -> world
     row_major float4x4 NormalMatrix; //inverse transpose of World, worked out on the cpu, keeps normals at right angles to the surface under non-uniform scale
-    float4 objectColour;
+    float4 objectColour; //tint multiplied into the albedo, white = the texture as it is
+    float2 uvScale;      //how many times the texture repeats across each face (temporary until the level loader's box sets uvs from size)
 };
 
 cbuffer PerFrame : register(b1) //root index 1, pixel shader
@@ -17,6 +18,12 @@ cbuffer PerFrame : register(b1) //root index 1, pixel shader
     float3 cameraPosition;  //world space
     float shininess;        //higher = smaller, tighter highlight
 };
+
+//material table (root index 2). views are sRGB for albedo, so sampling already gives linear colour
+Texture2D albedoMap : register(t0);
+Texture2D normalMap : register(t1); //bound but not read until normal mapping goes in
+
+SamplerState anisotropicWrap : register(s0); //static sampler in the root signature, 16x anisotropic + mips
 
 //has to match Mesh::inputLayout()
 struct VSInput
@@ -53,7 +60,7 @@ PSInput VSMain(VSInput input)
     //w isn't a direction, it just says which way the bitangent points, so it's passed through untouched
     output.tangent.xyz = mul((float3x3)World, input.tangent.xyz);
     output.tangent.w = input.tangent.w;
-    output.texCoords = input.texCoords;
+    output.texCoords = input.texCoords * uvScale; //wrap addressing repeats it past 1
 
     output.colour = objectColour;
     return output;
@@ -74,7 +81,11 @@ float4 PSMain(PSInput input) : SV_TARGET
     if (diffuse <= 0.0f)
         specular = 0.0f; //no highlight on the side facing away from the light
 
-    float3 colour = input.colour.rgb * (ambient + diffuse * lightColour)
+    //the albedo view is sRGB, so the hardware has already turned it into linear values the lighting can use,
+    //and the sRGB backbuffer turns the result back on the way out
+    float4 albedo = albedoMap.Sample(anisotropicWrap, input.texCoords) * input.colour;
+
+    float3 colour = albedo.rgb * (ambient + diffuse * lightColour)
                   + specularStrength * specular * lightColour;
-    return float4(colour, input.colour.a);
+    return float4(colour, albedo.a);
 }

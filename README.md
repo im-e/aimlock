@@ -144,3 +144,4 @@ resources/                models (.gem), textures, shaders
 ## Third-party code
 
 - GEMLoader: .gem model loader supplied with the module
+- stb_image v2.34 (Sean Barrett, public domain / MIT): PNG/JPG/TGA/BMP loading, `include/Engine/External/stb_image.h`. Use approved by the module lecturer

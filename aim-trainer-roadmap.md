@@ -22,14 +22,14 @@ Every day ends with **Report notes**: 3–5 bullets on theory, what you implemen
 
 **Goal:** the engine can bind textures and multiple PSO variants. Nothing visible changes yet.
 
-- [ ] Email the lecturer the 4 questions at the bottom of this plan
-- [ ] Move the shader-visible CBV/SRV/UAV heap into `Core` (≈1024 slots) with a simple allocator that hands out contiguous blocks
-- [ ] Remove ImGui (`DebugUI`, ImGui sources, the WndProc handler call). Hard-code any values you were tuning
-- [ ] Call `SetDescriptorHeaps` once at the start of each frame
-- [ ] Root signature: keep root CBVs b0 (VS) and b1 (PS); add a **material table** (t0 albedo, t1 normal), a **per-frame table** (t2 sky cubemap), and leave room for a bone-matrix CBV (b2) and an instance buffer
-- [ ] Static samplers: s0 anisotropic wrap, s1 linear clamp, s2 point clamp (UI)
-- [ ] `PSOManager`: create from a state struct (cull, depth test/write/func, blend Opaque/Alpha/Additive, input layout, RT format)
-- [ ] Update the root layout comments in `Shader.h`
+- [x] Email the lecturer the 4 questions at the bottom of this plan
+- [x] Move the shader-visible CBV/SRV/UAV heap into `Core` (≈1024 slots) with a simple allocator that hands out contiguous blocks
+- [x] Remove ImGui (`DebugUI`, ImGui sources, the WndProc handler call). Hard-code any values you were tuning
+- [x] Call `SetDescriptorHeaps` once at the start of each frame
+- [x] Root signature: keep root CBVs b0 (VS) and b1 (PS); add a **material table** (t0 albedo, t1 normal), a **per-frame table** (t2 sky cubemap), and leave room for a bone-matrix CBV (b2) and an instance buffer
+- [x] Static samplers: s0 anisotropic wrap, s1 linear clamp, s2 point clamp (UI)
+- [x] `PSOManager`: create from a state struct (cull, depth test/write/func, blend Opaque/Alpha/Additive, input layout, RT format)
+- [x] Update the root layout comments in `Shader.h`
 
 **Watch out:** binding a root signature clears all root arguments, so bind tables _after_ the PSO. When a draw silently does nothing, check that the PSO's RT/DSV formats match what's bound.  
 **Done when:** the game runs exactly as before, with no ImGui and no debug-layer errors.
@@ -40,14 +40,14 @@ Every day ends with **Report notes**: 3–5 bullets on theory, what you implemen
 
 **Goal:** a textured cube with mipmaps.
 
-- [ ] `Vertex` gains `tangent` (Vec4) and `u, v`. Drop the per-vertex colour. Update `inputLayout()` (TANGENT, TEXCOORD)
-- [ ] Fill UVs/tangents in `loadGEM` (from `GEMStaticVertex`) and in the sphere generator
-- [ ] Texture loader (confirm stb_image is allowed, or use WIC): always load as RGBA8
-- [ ] CPU mip generation: 2×2 box filter, halve until 1×1
-- [ ] Upload all mips: `GetCopyableFootprints`, copy row by row into the 256-byte-pitched upload buffer, one `CopyTextureRegion` per mip
-- [ ] Format per use: **albedo = `R8G8B8A8_UNORM_SRGB`, normal maps = `R8G8B8A8_UNORM`**
-- [ ] SRV into the shared heap. `Material` struct = a block of slots + texture pointers
-- [ ] Shader: sample albedo with s0, multiply into the existing Blinn-Phong
+- [x] `Vertex` gains `tangent` (Vec4) and `u, v`. Drop the per-vertex colour. Update `inputLayout()` (TANGENT, TEXCOORD)
+- [x] Fill UVs/tangents in `loadGEM` (from `GEMStaticVertex`) and in the sphere generator
+- [x] Texture loader (confirm stb_image is allowed, or use WIC): always load as RGBA8
+- [x] CPU mip generation: 2×2 box filter, halve until 1×1
+- [x] Upload all mips: `GetCopyableFootprints`, copy row by row into the 256-byte-pitched upload buffer, one `CopyTextureRegion` per mip
+- [x] Format per use: **albedo = `R8G8B8A8_UNORM_SRGB`, normal maps = `R8G8B8A8_UNORM`**
+- [x] SRV into the shared heap. `Material` struct = a block of slots + texture pointers
+- [x] Shader: sample albedo with s0, multiply into the existing Blinn-Phong
 
 **Watch out:** loading a normal map as sRGB makes the lighting subtly wrong (good report point). Avoid the huge T-Rex PNGs for now.  
 **Done when:** a textured cube renders, and a tiled floor doesn't shimmer at a distance.
@@ -259,10 +259,10 @@ Cut in this order: **particles → menu sliders → hot reload / scatter → ani
 
 ## Questions for the lecturer (send Day 1)
 
-1. Does AABB for target bouncing and player wall sliding count as "collision detection and response"?
-2. Do the animated characters have to be targets/enemies, or could background characters that react to the player count?
-3. Is `stb_image` allowed for texture loading?
-4. Does the custom UI earn marks, and roughly how much?
+1. Does AABB for target bouncing and player wall sliding count as "collision detection and response"? yes, but the ray sphere casts are fine (flexibility in marking)
+2. Do the animated characters have to be targets/enemies, or could background characters that react to the player count? just animated background objects are fine
+3. Is `stb_image` allowed for texture loading? yes, its what he will be using
+4. Does the custom UI earn marks, and roughly how much? not really, it only needs to be basic, it will get marks its just not that important
 
 ## Requirement checklist (tick when code + screenshot + report section exist)
 
