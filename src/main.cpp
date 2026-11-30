@@ -49,8 +49,10 @@ static void drawScene(Core& core, PSOManager& psos, Shader& shader, const Lighti
 
 		Matrix world = object->getWorld();
 		Matrix wvp = viewProjection * world;
+		Matrix normalMatrix = Matrix::normalMatrix(world); //done once per object here instead of per vertex in the shader
 		shader.updateConstantVS("WVP", wvp.m);
 		shader.updateConstantVS("World", world.m);
+		shader.updateConstantVS("NormalMatrix", normalMatrix.m);
 		shader.updateConstantVS("objectColour", &object->colour);
 		shader.apply(&core); //uploads into the next ring buffer slot, so each draw keeps its own copy
 		object->mesh->draw(&core);

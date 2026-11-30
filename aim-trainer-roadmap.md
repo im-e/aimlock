@@ -1,273 +1,279 @@
-# Aimlock: Roadmap v2 (requirements-first)
+# Aimlock: Day-by-Day Plan
 
-**Deadline: Monday 14 Dec 2026** (Tabula, WM9M2 Game and Engine Development). Written 30 Nov, so 15 days including today.
+**Deadline: Monday 14 Dec 2026** (Tabula, WM9M2 Game and Engine Development). 15 days including today (Mon 30 Nov).
 
-v1 was planned around making a polished aim trainer. Most of the marks (85/100) are for a fixed list of technologies, and the brief says game design isn't marked. v2 keeps the aim trainer and changes **where it happens**. Each scenario gets its own data-driven level, and between them the three levels cover every item on the checklist.
+Three scenarios, each in its own data-driven level, so that between them they cover every technology the brief marks:
 
-> **AI rules for this assignment:** only _AI Planning_ is allowed. This document is planning and research. It deliberately contains no C++ or HLSL to copy. Write every implementation yourself, keep your own notes on how you refined these ideas, and disclose AI planning use in the report. Don't include this file in the submission (it's also in the repo root, so delete it there or add it to `.gitignore` before you hand in).
+|Level|Scenario|Shows off|
+|---|---|---|
+|**Gym** (indoor hall)|B180 (clicking)|Normal mapping, AABB bounce, waving banners|
+|**Clearing** (open hilltop)|Controlsphere (tracking)|Alpha-tested grass, instanced trees, wind animation, skybox|
+|**Courtyard**|voxTargetSwitch (switching)|Animated bots + animation controller, WASD + wall sliding|
+
+> **AI rule:** only _AI Planning_ is allowed. This plan contains no code to copy, so write all implementations yourself and disclose AI planning in the report. Keep this file out of the submission.
+
+Every day ends with **Report notes**: 3–5 bullets on theory, what you implemented and what went wrong. It takes 10 minutes, and it turns the report into editing instead of writing from scratch.
 
 ---
 
-## 1. Requirements matrix
+## Week 1: engine, data and the first two scenarios
 
-Every row needs code, a screenshot and a report section. Tick them off here as they're done.
+### Day 1 · Mon 30 Nov: Descriptor heap, root signature, PSO state
 
-|Brief requirement|Where it appears|How|
-|---|---|---|
-|Textured, lit 3D levels|All three levels|Albedo textures, Blinn-Phong, directional light from the level file|
-|Data-driven level loading (custom format)|All three levels + scenarios|`.lvl` and `.scn` text files, parsed at load. Nothing about a level is hard-coded|
-|Opaque meshes|All levels|GEM props (crates, pillars, rocks) and box geometry|
-|Alpha-tested meshes|Clearing (and Courtyard edges)|Grass cards and leaf cards, discarded in the PS below an alpha threshold|
-|Vertex shader animation|Clearing, Gym|Wind sway on grass and trees, flags or banners waving|
-|Instancing|Clearing, Gym backdrop|Trees and grass drawn with one instanced draw per mesh|
-|FPS camera, keyboard + mouse|All levels|Mouse aims, WASD strafes inside a movement area the level defines|
-|Animated characters + animation controller, interacting with the player|Courtyard|Skinned bot targets with an Idle / Strafe / Hit / Death state machine. They react to being shot|
-|AABB/OBB collision detection + response|Gym, Courtyard|Targets bounce off solid boxes. Player movement slides along walls. Bot hitboxes. **Confirm with the lecturer what counts**|
-|Normal mapping|All levels|Tangent-space normal maps on floors, walls and props|
-|One effect from lectures|All levels|Skybox (required). Hit particles if time allows|
+**Goal:** the engine can bind textures and multiple PSO variants. Nothing visible changes yet.
 
-**Not on the list, so these are stretch only:** shadows, HDR/bloom, MSAA, PBR, a fancy UI. The custom UI only gets a minimal version (§6) because it's needed to make the game usable, and the lecturer suggested it may earn credit.
+- [ ] Email the lecturer the 4 questions at the bottom of this plan
+- [ ] Move the shader-visible CBV/SRV/UAV heap into `Core` (≈1024 slots) with a simple allocator that hands out contiguous blocks
+- [ ] Remove ImGui (`DebugUI`, ImGui sources, the WndProc handler call). Hard-code any values you were tuning
+- [ ] Call `SetDescriptorHeaps` once at the start of each frame
+- [ ] Root signature: keep root CBVs b0 (VS) and b1 (PS); add a **material table** (t0 albedo, t1 normal), a **per-frame table** (t2 sky cubemap), and leave room for a bone-matrix CBV (b2) and an instance buffer
+- [ ] Static samplers: s0 anisotropic wrap, s1 linear clamp, s2 point clamp (UI)
+- [ ] `PSOManager`: create from a state struct (cull, depth test/write/func, blend Opaque/Alpha/Additive, input layout, RT format)
+- [ ] Update the root layout comments in `Shader.h`
 
-### Questions for the lecturer (ask this week)
-
-1. Does AABB used for **target bouncing** and **player-vs-wall sliding** satisfy "collision detection and response"? Is ray-vs-AABB hitscan enough on its own? (Probably not, so plan for bouncing at least.)
-2. Do **background animated characters** that react to the player (look at you, react to kills) count as "interacting"? Or should they be the targets? v2 assumes targets, with background characters as a bonus.
-3. Is `stb_image` allowed, or should textures go through a class-provided loader / WIC?
-4. Does the custom UI get marks, and roughly how much is it worth compared with the listed items?
+**Watch out:** binding a root signature clears all root arguments, so bind tables _after_ the PSO. When a draw silently does nothing, check that the PSO's RT/DSV formats match what's bound.  
+**Done when:** the game runs exactly as before, with no ImGui and no debug-layer errors.
 
 ---
 
-## 2. Data-driven design: levels and scenarios
+### Day 2 · Tue 1 Dec: Vertex format and textures
 
-### The core idea: behaviour in code, everything else in data
+**Goal:** a textured cube with mipmaps.
 
-You have three genuinely different behaviours (clicking, tracking, switching). Those stay as C++ classes, because behaviour is logic. **Everything else** (which room, how many targets, sizes, speeds, colours, spawn areas, duration, scoring) comes from files. That means:
+- [ ] `Vertex` gains `tangent` (Vec4) and `u, v`. Drop the per-vertex colour. Update `inputLayout()` (TANGENT, TEXCOORD)
+- [ ] Fill UVs/tangents in `loadGEM` (from `GEMStaticVertex`) and in the sphere generator
+- [ ] Texture loader (confirm stb_image is allowed, or use WIC): always load as RGBA8
+- [ ] CPU mip generation: 2×2 box filter, halve until 1×1
+- [ ] Upload all mips: `GetCopyableFootprints`, copy row by row into the 256-byte-pitched upload buffer, one `CopyTextureRegion` per mip
+- [ ] Format per use: **albedo = `R8G8B8A8_UNORM_SRGB`, normal maps = `R8G8B8A8_UNORM`**
+- [ ] SRV into the shared heap. `Material` struct = a block of slots + texture pointers
+- [ ] Shader: sample albedo with s0, multiply into the existing Blinn-Phong
 
-- A new _variant_ (e.g. "B180 Small", "Controlsphere Fast") is a new file, with no recompile.
-- The room and the rules are separate, so you could run the same rules in another room.
-- The report gets a clear design argument (learning outcome 2: justifying design choices).
+**Watch out:** loading a normal map as sRGB makes the lighting subtly wrong (good report point). Avoid the huge T-Rex PNGs for now.  
+**Done when:** a textured cube renders, and a tiled floor doesn't shimmer at a distance.
 
-Two file types:
+---
 
-|File|Describes|Example|
-|---|---|---|
-|`levels/*.lvl`|The **place**: geometry, materials, props, instanced foliage, animated set-dressing, lights, sky, collision, player start, and named spawn **zones**|`gym.lvl`, `clearing.lvl`, `courtyard.lvl`|
-|`scenarios/*.scn`|The **rules**: behaviour type, which level, duration, target settings, which zone to spawn in, scoring|`b180.scn`, `controlsphere.scn`, `voxts.scn`|
+### Day 3 · Wed 2 Dec: Normal mapping and the level loader
 
-The scenario references zones **by name** ("spawn in zone `front_arc`"). The level defines where that zone is. That's the bit of separation that makes the whole thing hang together.
+**Goal:** the Gym loads from `levels/gym.lvl` with normal-mapped walls.
 
-### Format choice
+- [ ] Normal mapping in the PS: tangent to world in the VS, Gram-Schmidt in the PS, bitangent = cross × tangent.w, sample and remap the normal map to [-1, 1]
+- [ ] Debug key to toggle normal mapping (needed for before/after screenshots)
+- [ ] **File parser:** read line by line, skip `#` comments and blanks, first word = keyword, then positional values and `key=value` pairs. Track line numbers for errors (`gym.lvl:14: unknown keyword`)
+- [ ] Helpers: get float / Vec3 / string / flag with a default
+- [ ] **Level loader v1** keywords: `name`, `light`, `material`, `mesh`, `box` (procedural, UVs scaled by size × tiling, tangent per face), `object`, `player`, `zone`
+- [ ] Resource cache: name → mesh/material, so repeated entries share one GPU resource
+- [ ] Write `gym.lvl`: floor, walls, pillars, a few crates
+- [ ] **F5 hot reload:** re-parse and rebuild the level
 
-Use a simple line-based keyword format: one entry per line, `#` for comments, the first word is the keyword, and `key=value` pairs for optional settings. Reasons that are worth putting in the report:
-
-- Readable and hand-editable, and diffs well in git.
-- Trivial to parse with STL streams (no third-party JSON library, which keeps you clear of the "no internet code" rule).
-- Errors can report `file:line`, which helps a lot while building levels.
-
-The alternative worth mentioning in the report is a binary format, which is faster to load but can't be edited by hand. It's a good "what I'd do differently / at scale" point.
-
-### Example level file (design sketch, adapt freely)
+**Level file sketch:**
 
 ```
-# levels/clearing.lvl  -- Controlsphere: open 360 degree clearing
-name        Clearing
-sky         textures/sky/day            # cubemap folder: px nx py ny pz nz
-light       dir=-0.4,-1,0.3  colour=1,0.95,0.85  ambient=0.3
-
-material    grassfloor  albedo=textures/ground_alb.png  normal=textures/ground_nrm.png  tiling=0.25
-material    rock        albedo=textures/rock_alb.png    normal=textures/rock_nrm.png
-
-mesh        pine        models/Pine.gem
-mesh        grasscard   models/GrassCard.gem   alphatest=0.5   doublesided
-mesh        rock        models/Rock.gem
-
-box         ground      centre=0,-0.5,0  size=120,1,120  material=grassfloor  solid
-object      rock        pos=6,0,-4  rot=0,40,0  scale=1.5  solid
-
-instances   pine        scatter count=60 ring=35,55 seed=3        wind=0.15
-instances   grasscard   scatter count=3000 area=-50,-50,50,50 seed=9  wind=0.4
-
-player      pos=0,1.7,0  yaw=0  move=-2,-2,2,2      # WASD area (x/z min max)
-zone        orbit       sphere centre=0,1.7,0  radius=14,22  height=0.5,6
+name      Gym
+light     dir=-0.3,-1,0.2  colour=1,0.95,0.9  ambient=0.25
+material  tiles  albedo=textures/tiles_alb.png  normal=textures/tiles_nrm.png  tiling=0.5
+box       floor  centre=0,-0.5,0  size=40,1,40  material=tiles  solid
+object    crate  pos=4,0,10  rot=0,30,0  solid
+player    pos=0,1.7,0  yaw=0  move=0,0,0,0
+zone      front_arc  box  centre=0,4,20  size=30,8,6
 ```
 
-### Example scenario file
-
-```
-# scenarios/b180.scn
-name        B180
-type        clicking               # selects the C++ behaviour class
-level       levels/gym.lvl
-duration    60
-description Click the bouncing spheres
-
-targets     count=4  radius=0.35  colour=1,0.3,0.3
-spawn       zone=front_arc
-motion      bounce  speed=6,10  gravity=9.8     # bounces off solid boxes (AABB)
-score       kills
-```
-
-A **variant** is just another file, e.g. `b180_small.scn` with `radius=0.2`. The scenario select screen lists whatever is in `scenarios/`, so the variant appears with no code changes. Key best scores by the scenario file's name.
-
-### How the code is shaped (described, not written)
-
-- **Tokeniser/parser:** reads a file line by line, skips comments and blanks, splits each line into a keyword, positional values and a `key=value` map. Keep track of the line number for errors. One small helper set: get a float, a Vec3, a string, a flag, each with a default.
-- **Level loader:** walks the entries and builds a `Level` object: meshes and materials (loaded once and shared through a name→resource cache), static objects, instance groups, animated props, collision boxes, zones, player settings, light and sky.
-- **Scenario factory:** a map from type string (`clicking`, `tracking`, `switching`) to a function that creates that `Scenario` subclass. Each subclass gets a `configure` step that reads only the keys it understands from the parsed scenario. Warn on unknown keys, which catches typos.
-- **Your existing `Scenario` base class carries over.** The change is that Controlsphere's `static constexpr` tuning becomes members filled from the file, with the current values as defaults. It also takes a `Level&` so it can query zones and colliders instead of assuming the player is at a fixed point.
-- **Hot reload (F5):** re-parse the current level and scenario files and restart the run. Cheap to add once loading is a single function. It speeds up building the levels and is a nice report point.
-- **Scatter is still data-driven:** `scatter count=60 seed=3` uses a seeded RNG, so the layout is identical every run, but you don't have to type 60 positions. The alternative is explicit `at=x,y,z` entries for hand-placed instances. Support both if there's time.
-
-### Three different rooms
-
-Each room is chosen to suit the scenario **and** to show off a different part of the checklist.
-
-||**Gym** (B180, clicking)|**Clearing** (Controlsphere, tracking)|**Courtyard** (voxTargetSwitch, switching)|
-|---|---|---|---|
-|Feel|Indoor training hall, 180° in front of you|Open hilltop, 360° around you|Ruined courtyard / firing range|
-|Why it suits the scenario|Walls and pillars give targets something to bounce off|Nothing blocks your view all the way round, the sky is the backdrop|Cover and distance between bots makes you switch|
-|Showcases|Normal-mapped tile floor and walls, **AABB bounce response**, banner wind animation, instanced trees seen through an open side|**Alpha-tested grass**, **instanced trees**, **wind vertex animation**, skybox at its best|**Skinned animated bots + animation controller**, player WASD strafing with **AABB wall sliding**, crates as solid boxes|
-|Background animation|Banners / flags (vertex shader)|Grass and trees swaying|Bots themselves. Optional spectator NPC that turns to watch you|
-
-Use one level (e.g. the Clearing) as the **main menu backdrop** with a slowly orbiting camera. It looks good, and the marker sees the foliage straight away.
+**Done when:** editing `gym.lvl` and pressing F5 changes the room.
 
 ---
 
-## 3. Feature notes (what to research and watch out for)
+### Day 4 · Thu 3 Dec: Scenario files and factory
 
-### 3.1 Engine foundation (needed by everything)
+**Goal:** Controlsphere runs entirely from files, and a variant appears without recompiling.
 
-- **One shared shader-visible CBV/SRV/UAV heap** owned by `Core`, with a simple allocator. Only one can be bound at a time. Remove ImGui at the same time.
-- **Root signature:** keep your root CBVs. Add a descriptor table for material textures (albedo, normal), a table for per-frame textures (sky cubemap), and static samplers (anisotropic wrap for textures, linear clamp, point clamp for UI). Leave room for a bone-matrix CBV and an instance buffer.
-- Setting a root signature clears root arguments, so bind tables _after_ the PSO / root signature (you already have a comment about this in `main.cpp`).
-- **Configurable PSO state:** cull mode, depth test/write/func, blend mode, input layout, RT format. You'll need variants for opaque, alpha-tested (cull none), skinned (different input layout), instanced (extra input slot), sky (depth LESS_EQUAL, no write), UI (alpha blend, no depth) and particles (additive).
-- **Vertex format:** add UV and tangent (GEM's static vertex already has them). Skinned meshes need a second vertex format with bone IDs and weights (`GEMAnimatedVertex`).
-- **Textures:** load as RGBA8, generate mips on the CPU (box filter), upload each mip with `GetCopyableFootprints` (256-byte row pitch). **Albedo = sRGB format, normal maps = linear (UNORM).** Getting that wrong subtly breaks lighting, and it's a good report point.
+- [ ] Scenario file keywords: `name`, `type`, `level`, `duration`, `description`, `targets`, `spawn`, `motion`, `score`
+- [ ] **Factory:** map from type string (`clicking` / `tracking` / `switching`) to a create function
+- [ ] Add a `configure(parsed file)` step to `Scenario`. Unknown keys produce a warning (catches typos)
+- [ ] Controlsphere: turn the `static constexpr` tuning into members read from the file, with the current values as defaults
+- [ ] Scenarios get a `Level&` so they can ask for zones and colliders instead of assuming a fixed player position
+- [ ] Scenario select lists every file in `scenarios/` (`std::filesystem::directory_iterator`)
+- [ ] Best scores keyed by the scenario file's name
+- [ ] Write `controlsphere.scn` and `controlsphere_fast.scn`
 
-### 3.2 Normal mapping
-
-- Build the TBN in the pixel shader. Re-orthogonalise T against N (Gram-Schmidt), B from the cross product times the tangent's `w` handedness. Transform the tangent by the world matrix like the normal.
-- Procedural boxes from the level file need correct UVs (scaled by size × tiling so textures don't stretch) and tangents per face.
-- Report: before/after screenshot with a debug toggle, and why tangent space (reusable maps, works on animated meshes).
-
-### 3.3 Instancing (trees, grass)
-
-- Two common approaches: a **second vertex buffer stepped per instance** (input classification PER_INSTANCE, carrying a world matrix as four float4 rows), or a **StructuredBuffer indexed by `SV_InstanceID`**. Use whichever your lectures used. The first fits the input-layout system you already have.
-- One draw per instance group. Build the instance buffer once at load (it's static), so no per-frame upload.
-- Report: draw-call count and frame time with instancing vs a loop of individual draws. Easy to measure, and good evidence for the evaluation section.
-
-### 3.4 Alpha testing (grass, leaves)
-
-- In the PS, sample the albedo alpha and discard below the threshold from the level file. Double-sided, so cull none.
-- Watch out: with mipmaps, averaged alpha makes foliage thin out and vanish at distance. Known fixes are scaling alpha per mip level or alpha-to-coverage (needs MSAA). Even just describing the problem is a good limitations/report point.
-- Alpha test vs alpha blending (no sorting needed, depth writes still work) is a strong theory paragraph.
-
-### 3.5 Vertex shader animation (wind)
-
-- Offset vertex positions in the VS with a sine of time + world position, weighted by height above the mesh base (or by UV.v on grass cards) so the roots stay still. Strength comes from the level file (`wind=`).
-- Needs `time` in a per-frame constant buffer.
-- Works together with instancing: each instance gets a different phase because the phase comes from world position.
-
-### 3.6 Skinned animation + animation controller (bots)
-
-- `GEMLoader` already loads bones and named animation sequences (`GEMAnimation`, `GEMAnimationSequence`, `GEMAnimatedVertex` with 4 bone IDs/weights). Check the lecture material for the class animation code you're allowed to build on.
-- Per frame: find the two keyframes around the current time, interpolate (lerp position/scale, slerp rotation), build bone matrices down the hierarchy, multiply by the inverse bind (offset) matrices, upload them in a constant buffer, and skin in the VS using the 4 weights.
-- **Animation controller** = a small state machine on top: `Idle → Strafe → Hit → Death`, with transition rules (shot → Hit → back to Strafe, health 0 → Death → respawn). Each state names a GEM sequence and whether it loops. Optional extra: crossfade between two poses over ~0.2 s when switching state.
-- **Interaction with the player:** bots strafe in their lane, flinch when hit, play the death animation on kill and respawn. Optionally they turn to face the player. This matches the brief's "interact with the player in some way".
-- **Hitboxes:** an AABB (or OBB rotated with the bot) per bot for the ray test, plus an optional head sphere. That's another collision use for the report.
-- Put the bot model, lane positions and animation names in the scenario/level files, e.g. `bot model=robot idle=Idle strafe=Run hit=Hit death=Death`. Then the controller states are data-driven too.
-
-### 3.7 Camera + movement
-
-- Mouse look already works (raw input). Add WASD strafing relative to yaw (no flying), clamped to the level's `move=` area.
-- Movement speed in the scenario file, so pure-aim scenarios can set it to 0 while the switching scenario allows it.
-
-### 3.8 AABB collision (pending lecturer's answer)
-
-- **Detection:** AABB vs AABB overlap test, sphere vs AABB (closest point on box), ray vs AABB (slab method) for hitscan against boxes and bot hitboxes.
-- **Response:**
-    - B180 targets: sphere vs solid boxes, reflect velocity on the contact axis, push out of penetration.
-    - Player: move one axis at a time and undo that axis on overlap, which gives sliding along walls.
-- The solid boxes come straight from the level file (`solid` flag), so collision is data-driven too.
-- A debug toggle that draws collider wireframes (or translucent boxes) is very useful and makes a good screenshot.
-
-### 3.9 Skybox
-
-- A cubemap texture (6 faces, `TEXTURECUBE` SRV). Draw a cube around the camera with the view translation removed. Force depth to 1 in the VS, depth func LESS_EQUAL, no depth write, cull front faces. Each level names its sky folder.
-- Fallback if assets are a problem: a procedural gradient sky in the PS.
-
-### 3.10 Hit particles (optional second effect)
-
-- CPU-simulated burst on kill, drawn as instanced camera-facing quads with additive blending, depth test on, depth write off. Reuses the instancing work. One upload buffer per frame in flight to avoid flicker.
+**Done when:** you can add `controlsphere_fast.scn` and play it without recompiling.
 
 ---
 
-## 4. Schedule
+### Day 5 · Fri 4 Dec: B180, AABB bounce, skybox
 
-|Date|Work|Done means|
-|---|---|---|
-|**Mon 30 Nov**|Email lecturer (§1 questions). Shared heap, root tables + static samplers, configurable PSO state. Remove ImGui|Builds and runs as before with no ImGui|
-|**Tue 1 Dec**|UV + tangent vertex format, texture loading with mips, sRGB vs linear formats|A textured cube with mipmaps|
-|**Wed 2 Dec**|Normal mapping. File parser + **level loader v1** (materials, meshes, boxes, objects, light, player). F5 hot reload|Gym loads from `gym.lvl` with normal-mapped walls|
-|**Thu 3 Dec**|**Scenario files + factory.** Move Controlsphere tuning into `controlsphere.scn`. Zones. Scenario select lists the folder|Controlsphere runs from files, a variant file appears in the list|
-|**Fri 4 Dec**|B180 (clicking) + **AABB bounce** against solid boxes. Skybox|B180 playable in the Gym with a sky|
-|**Sat 5 Dec**|**Instancing** (trees, grass), **alpha testing**, Clearing level|Clearing full of trees and grass at good FPS|
-|**Sun 6 Dec**|**Wind vertex animation**. WASD movement + AABB wall sliding|Swaying foliage; you can strafe and can't walk through walls|
-|**Mon 7 Dec**|Skinned mesh loading + bone-matrix VS skinning|One bot plays an animation|
-|**Tue 8 Dec**|**Animation controller** + bot hitboxes + switching scenario + Courtyard level|voxTargetSwitch playable with animated bots|
-|**Wed 9 Dec**|Minimal **UI**: solid quads + font atlas text. HUD (timer, score, accuracy, crosshair), results screen|No more stats in the title bar|
-|**Thu 10 Dec**|UI menus with buttons, scenario select from file list. Hit particles if on track. **Feature freeze tonight**|Whole game playable with the mouse|
-|**Fri 11 Dec**|Bugs. **FPS/ms measurements** along a set route through each level. Release build check|Data in a spreadsheet|
-|**Sat 12 – Sun 13 Dec**|Finish report, screenshots, AI disclosure, final code comment pass|Report complete under 4000 words|
-|**Mon 14 Dec**|Clean-machine test of the exe, zip solution + source + exe, **submit early in the day**|Submitted|
+**Goal:** B180 is playable in the Gym, under a sky.
 
-**Write report notes every day**: a few bullet points on theory, implementation and problems for whatever you built. The report then becomes editing rather than writing from scratch on the 12th.
+- [ ] `ClickingScenario` (B180): N spheres that jump and fall in arcs, one click kills, respawn in the zone
+- [ ] **Collision maths:** AABB vs AABB, sphere vs AABB (closest point on the box), ray vs AABB (slab method)
+- [ ] **Bounce response:** sphere vs every `solid` box, push out along the contact normal, reflect velocity on that axis (with a bit of energy loss)
+- [ ] Collider debug view (F2): draw solid boxes as wireframe or translucent
+- [ ] **Skybox:** load 6 faces into a cubemap (`DepthOrArraySize = 6`, `TEXTURECUBE` SRV), draw a cube with the view translation removed, depth forced to 1 in the VS, LESS_EQUAL depth test, no depth write, front-face culling
+- [ ] `sky` keyword in the level file
+- [ ] Write `b180.scn`
 
-### If you fall behind, cut in this order
-
-1. Hit particles (the skybox already covers "one effect")
-2. UI widgets: keep text HUD and results, use keyboard menus
-3. Hot reload, scatter syntax (hand-place instances instead)
-4. Animation crossfade (hard switches between states are fine)
-5. Extra variant scenario files
-
-**Never cut:** anything in the §1 matrix. A partly working implementation still earns marks if the report explains it, so stop and write up rather than leaving a feature out.
-
-### Stretch (only after freeze-ready, in value order)
-
-1. GPU timestamp queries per pass. Strengthens the evaluation section directly
-2. Debug views (normals only, albedo only, collider boxes, wireframe)
-3. Shadow mapping with PCF
-4. HDR + tonemapping + bloom
-5. MSAA (+ alpha-to-coverage for the grass)
-6. Proper TTF text with kerning
+**Done when:** spheres bounce off pillars, you can shoot them, scores save, and the sky shows.
 
 ---
 
-## 5. Report plan (15 marks, 4000 words, +10% allowed)
+### Day 6 · Sat 5 Dec: Instancing and alpha testing
 
-|Section|Words|Content|
-|---|---|---|
-|Introduction|~300|The game, three scenarios, three levels, engine overview, frame diagram|
-|Technologies (half theory, half implementation each)|~2700|Data-driven loading (~350), textures + normal mapping (~300), instancing (~250), alpha testing (~250), vertex shader animation (~250), skinned animation + controller (~400), camera/input (~200), collision (~300), skybox (~200), UI (~200)|
-|Evaluation|~450|FPS and ms/frame along a fixed route through each level, as a graph. Explain spikes (looking into the grass field vs at a wall). Instanced vs non-instanced comparison|
-|Limitations|~250|Known bugs, what didn't work (e.g. alpha-tested foliage thinning with mips)|
-|Doing it differently|~200|e.g. data-driven from day one, plan around the brief's checklist earlier, binary level format, batching|
-|Conclusion|~100|One paragraph|
+**Goal:** the Clearing, full of trees and grass, at a good FPS.
 
-- Code excerpts as **text**, not screenshots (screenshotted code is ignored).
-- Screenshots of each feature, ideally before/after using debug toggles.
-- AI disclosure: say AI was used for planning and idea development, and show how you changed the plan (this v1→v2 change is a good example).
+- [ ] **Instancing:** a second vertex buffer stepped per instance (`PER_INSTANCE_DATA`, world matrix as 4 × float4), or a StructuredBuffer indexed by `SV_InstanceID`. Use whichever your lectures used
+- [ ] Instanced PSO + VS variant. Instance buffer built once at load (it's static)
+- [ ] `instances` keyword: `at=x,y,z` (hand-placed) and `scatter count= area= / ring= seed=` (seeded RNG, so the same layout every time)
+- [ ] **Alpha test:** sample albedo alpha in the PS and `clip()` below the threshold; cull none (double-sided cards)
+- [ ] `alphatest=` and `doublesided` flags on `mesh`
+- [ ] Find or make tree and grass card models + textures with alpha
+- [ ] Write `clearing.lvl`. Point `controlsphere.scn` at it
+- [ ] Measure frame time / draw calls: instanced vs a loop of single draws (for the evaluation section)
 
-## 6. Minimal UI (scoped down from v1)
+**Watch out:** mipmapped alpha makes foliage thin out and disappear at distance. Note it for the limitations section, or fix it by scaling alpha per mip.  
+**Done when:** Controlsphere runs in a grass field ringed by trees.
 
-Keep it as a small, self-contained system: screen-space quads positioned in pixels, a bitmap font atlas (monospace grid), and immediate-mode buttons using the hot/active pattern. Draw it last, straight to the backbuffer with alpha blending and no depth. Convert sRGB colour-picker values to linear before output, because the backbuffer is sRGB. Settings sliders and the debug panel are nice-to-haves, not requirements.
+---
 
-## 7. Submission checklist
+### Day 7 · Sun 6 Dec: Wind animation and WASD movement
 
-- [ ] Every row of §1 has code, a screenshot and a report section
-- [ ] Release exe runs from a clean folder (`resources/`, `levels/`, `scenarios/` next to it, and no dependency on VS's working directory)
-- [ ] VS solution + all source (or GitHub link) with comments throughout
-- [ ] No AI-generated code; this roadmap removed from the submission; AI planning disclosed
-- [ ] Any third-party code (GEMLoader, stb if approved) credited in the README and report
-- [ ] Report ≤ 4400 words, code in text format
+**Goal:** swaying foliage, and the player can strafe but not walk through walls.
+
+- [ ] Per-frame CB gets `time`
+- [ ] **Wind in the VS:** offset position by a sine of (time + world position), weighted by height above the base (or UV.v on grass cards) so roots stay still. Strength from `wind=` in the level file
+- [ ] Banners/flags in the Gym using the same idea (`animated` keyword)
+- [ ] **WASD movement:** strafe relative to yaw, no flying, speed from the scenario file (0 = static)
+- [ ] **Player collision response:** player as an AABB. Move one axis at a time and undo that axis on overlap, which slides you along walls
+- [ ] Clamp to the level's `move=` area
+
+**Done when:** the Clearing visibly sways, and you can move in the Gym without passing through crates.
+
+---
+
+## Week 2: animated characters, UI and submission
+
+### Day 8 · Mon 7 Dec: Skinned meshes
+
+**Goal:** one bot plays an animation.
+
+- [ ] Check the lecture materials for the class animation code you're allowed to build on
+- [ ] Skinned vertex format from `GEMAnimatedVertex` (position, normal, tangent, UV, 4 bone IDs, 4 weights) + input layout + PSO
+- [ ] Load bones and sequences with `GEMModelLoader::load(file, meshes, animation)`
+- [ ] Sampling: find the two frames around time t, lerp position/scale, slerp rotation
+- [ ] Build bone matrices down the hierarchy, multiply by each bone's offset (inverse bind) matrix
+- [ ] Upload bone matrices to the b2 CBV. VS blends 4 bone transforms by weight
+- [ ] Find a humanoid/robot GEM model with Idle / Run / Hit / Death-style sequences (print the sequence names on load)
+
+**Watch out:** if the mesh explodes, check matrix order (row- vs column-major) and the multiplication order of parent × local × offset.  
+**Done when:** a bot stands in the Courtyard looping its idle animation.
+
+---
+
+### Day 9 · Tue 8 Dec: Animation controller and the switching scenario
+
+**Goal:** voxTargetSwitch is playable with animated bots.
+
+- [ ] **Animation controller:** a state machine with `Idle`, `Strafe`, `Hit`, `Death`. Each state = sequence name + loop flag + speed. Transitions: shot → Hit → back to Strafe; health 0 → Death → respawn after a delay
+- [ ] Optional: crossfade between poses over ~0.2 s on state change
+- [ ] State names come from the file: `bot model=robot idle=Idle strafe=Run hit=Hit death=Death`
+- [ ] `SwitchingScenario`: bots strafe in lanes, have health, die from sustained tracking, then the next one is up
+- [ ] **Bot hitboxes:** ray vs AABB per bot (+ optional head sphere)
+- [ ] Bots turn to face the player (simple yaw)
+- [ ] Write `courtyard.lvl` (low walls, crates, WASD area) and `voxts.scn`
+
+**Done when:** you can play all three scenarios start to finish.
+
+---
+
+### Day 10 · Wed 9 Dec: UI part 1 (HUD and results)
+
+**Goal:** stats are drawn on screen, not in the title bar.
+
+- [ ] UI PSO: alpha blend, no depth, cull none, no input layout, drawn last straight onto the backbuffer
+- [ ] Screen-space quad: rect in pixels → NDC in the VS from `SV_VertexID`, 4 vertices as a triangle strip
+- [ ] Modes: solid colour / font (atlas red channel = coverage) / image
+- [ ] Convert sRGB colour values to linear on the CPU before output (the backbuffer is sRGB)
+- [ ] Monospace bitmap font atlas (16×16 ASCII grid, `R8_UNORM`, no mips) + `text()` and `measure()`. Snap to whole pixels
+- [ ] Layout in 1920×1080 reference space, scaled by screen height
+- [ ] HUD: timer, score, accuracy, crosshair (4 rects + dot)
+- [ ] Countdown 3-2-1 and results screen
+
+**Done when:** a full run shows the HUD and a results screen without the title bar.
+
+---
+
+### Day 11 · Thu 10 Dec: UI part 2 (menus), particles. **Feature freeze tonight**
+
+**Goal:** the whole game is playable with the mouse.
+
+- [ ] Immediate-mode button: hot (hovered), active (pressed on it), clicked (released while hot and active). Three shades
+- [ ] Main menu (Play / Settings / Quit), scenario select (from the file list, with best score), pause, results (Retry / Menu)
+- [ ] Main menu backdrop: the Clearing, with a slowly orbiting camera
+- [ ] If time: sensitivity and FOV sliders
+- [ ] If time: **hit particles**: CPU burst on kill, instanced camera-facing quads, additive blend, depth write off, one upload buffer per frame in flight
+- [ ] **Freeze:** after tonight, no new features
+
+**Done when:** you can launch the exe, pick any scenario, play and see results using only the mouse.
+
+---
+
+### Day 12 · Fri 11 Dec: Bugs and measurements
+
+- [ ] Fix bugs only
+- [ ] **FPS / ms measurement:** log frame time to CSV along a fixed route in each level (looking at a wall vs into the grass field vs at all the bots)
+- [ ] Draw-call count with and without instancing
+- [ ] Release build runs from a clean folder (`resources/`, `levels/`, `scenarios/` next to the exe)
+- [ ] Take every report screenshot (before/after with debug toggles, collider view, each level, UI screens)
+- [ ] Comment pass on all code
+
+---
+
+### Day 13 · Sat 12 Dec: Report part 1
+
+- [ ] Introduction (~300 words): game, scenarios, levels, frame diagram
+- [ ] Technology sections, each half theory and half implementation: data-driven loading, textures + normal mapping, instancing, alpha testing, vertex animation, skinned animation + controller, camera/input, collision, skybox, UI (~2700 words total)
+- [ ] Code excerpts as **text**, never screenshots
+
+### Day 14 · Sun 13 Dec: Report part 2
+
+- [ ] Evaluation (~450): frame-time graphs along each route, explain the spikes, instancing comparison
+- [ ] Limitations (~250): known bugs, alpha-mip thinning, anything partial
+- [ ] Doing it differently (~200): e.g. planned around the brief's checklist from day one, binary level format, UI batching
+- [ ] Conclusion (one paragraph)
+- [ ] AI disclosure (planning only, and how the plan changed)
+- [ ] Word count ≤ 4400 (4000 + 10%)
+
+### Day 15 · Mon 14 Dec: Submit
+
+- [ ] Test the exe on a different machine (or a lab PC)
+- [ ] Zip: VS solution, all source, exe + resources, levels, scenarios (or GitHub link). **No roadmap file**
+- [ ] README credits third-party code (GEMLoader, stb if approved)
+- [ ] **Submit early in the day.** Late = −5 marks per working day, and even a few minutes after the deadline time counts as a day
+
+---
+
+## If you fall behind
+
+Cut in this order: **particles → menu sliders → hot reload / scatter → animation crossfade → variant scenario files.** Never cut a marked technology. A partial version that the report explains still earns marks.
+
+**Stretch, only if ahead** (in value order): GPU timestamp queries per pass → debug views (normals / albedo / wireframe) → shadow mapping with PCF → HDR + bloom → MSAA + alpha-to-coverage.
+
+## Questions for the lecturer (send Day 1)
+
+1. Does AABB for target bouncing and player wall sliding count as "collision detection and response"?
+2. Do the animated characters have to be targets/enemies, or could background characters that react to the player count?
+3. Is `stb_image` allowed for texture loading?
+4. Does the custom UI earn marks, and roughly how much?
+
+## Requirement checklist (tick when code + screenshot + report section exist)
+
+- [ ] Textured, lit 3D levels: all levels
+- [ ] Data-driven level loading: Days 3–4
+- [ ] Opaque meshes: Day 3
+- [ ] Alpha-tested meshes: Day 6
+- [ ] Vertex shader animation: Day 7
+- [ ] Instancing: Day 6
+- [ ] FPS camera, keyboard + mouse: Day 7
+- [ ] Animated characters + animation controller: Days 8–9
+- [ ] AABB/OBB collision + response: Days 5, 7
+- [ ] Normal mapping: Day 3
+- [ ] Effect (skybox / particles): Days 5, 11

@@ -3,7 +3,8 @@
 cbuffer PerObject : register(b0) //root index 0, vertex shader
 {
     row_major float4x4 WVP;   //model -> clip space
-    row_major float4x4 World; //model -> world, also used to turn the normals with the object
+    row_major float4x4 World; //model -> world
+    row_major float4x4 NormalMatrix; //inverse transpose of World, worked out on the cpu, keeps normals at right angles to the surface under non-uniform scale
     float4 objectColour;
 };
 
@@ -43,11 +44,12 @@ PSInput VSMain(VSInput input)
     output.position = mul(WVP, float4(input.position, 1.0f));
     output.worldPos = mul(World, float4(input.position, 1.0f)).xyz;
 
-    //only the top left 3x3 of World, since a direction shouldn't be moved by the translation
-    //this is only right for uniform scale, non-uniform scale needs the inverse transpose instead
-    output.normal = mul((float3x3)World, input.normal);
+    //normals use the inverse transpose of World, otherwise non-uniform scale tilts them off the surface
+    //only the top left 3x3, since a direction shouldn't be moved by the translation
+    //it can change the length, but the pixel shader normalises it anyway
+    output.normal = mul((float3x3)NormalMatrix, input.normal);
 
-    //the tangent lies along the surface, so it's turned the same way as the normal
+    //the tangent lies along the surface rather than sticking out of it, so it's turned by World itself, like a point would be
     //w isn't a direction, it just says which way the bitangent points, so it's passed through untouched
     output.tangent.xyz = mul((float3x3)World, input.tangent.xyz);
     output.tangent.w = input.tangent.w;

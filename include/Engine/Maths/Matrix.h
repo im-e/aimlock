@@ -106,8 +106,7 @@ public:
 
 	static Matrix view(const Matrix& cameraToWorld)
 	{
-		Matrix c = cameraToWorld;
-		return c.invert();
+		return cameraToWorld.inverse();
 	}
 
 	static Matrix rotateX(float theta)
@@ -161,6 +160,18 @@ public:
 		return mat;
 	}
 
+	//the matrix for turning normals into world space: the inverse transpose of the world matrix
+	//a normal has to stay at right angles to the surface. with non-uniform scale the plain world matrix
+	//stretches it along with the surface, so it leans over. the inverse transpose undoes that lean
+	//translation shouldn't affect a direction, so it's cleared out (the shader only uses the 3x3 part anyway)
+	static Matrix normalMatrix(const Matrix& world)
+	{
+		Matrix n = world.inverse().transpose();
+		n.m[3] = 0.0f; n.m[7] = 0.0f; n.m[11] = 0.0f;
+		n.m[12] = 0.0f; n.m[13] = 0.0f; n.m[14] = 0.0f; n.m[15] = 1.0f;
+		return n;
+	}
+
 	Matrix mul(const Matrix& matrix) const
 	{
 		Matrix ret;
@@ -188,17 +199,19 @@ public:
 		return mul(matrix);
 	}
 
-	Matrix transpose(const Matrix& matrix)
+	//swaps rows and columns
+	Matrix transpose() const
 	{
 		return Matrix(
-			matrix.m[0], matrix.m[4], matrix.m[8], matrix.m[12],
-			matrix.m[1], matrix.m[5], matrix.m[9], matrix.m[13],
-			matrix.m[2], matrix.m[6], matrix.m[10], matrix.m[14],
-			matrix.m[3], matrix.m[7], matrix.m[11], matrix.m[15]
-		);
+			m[0], m[4], m[8], m[12],
+			m[1], m[5], m[9], m[13],
+			m[2], m[6], m[10], m[14],
+			m[3], m[7], m[11], m[15]);
 	}
 
-	Matrix invert()
+	//full 4x4 inverse by cofactors (the adjugate divided by the determinant)
+	//a matrix that squashes something flat (a scale of 0 on an axis) has no inverse, so that gives back the identity
+	Matrix inverse() const
 	{
 		Matrix inv;
 		inv[0] = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15] + m[9] * m[7] * m[14] + m[13] * m[6] * m[11] - m[13] * m[7] * m[10];
@@ -218,9 +231,8 @@ public:
 		inv[11] = -m[0] * m[5] * m[11] + m[0] * m[7] * m[9] + m[4] * m[1] * m[11] - m[4] * m[3] * m[9] - m[8] * m[1] * m[7] + m[8] * m[3] * m[5];
 		inv[15] = m[0] * m[5] * m[10] - m[0] * m[6] * m[9] - m[4] * m[1] * m[10] + m[4] * m[2] * m[9] + m[8] * m[1] * m[6] - m[8] * m[2] * m[5];
 		float det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12];
-		if (det == 0) {
-			//handle this case
-		}
+		if (fabsf(det) < 1e-12f)
+			return Matrix(); //identity
 		det = 1.0f / det;
 		for (int i = 0; i < 16; i++) {
 			inv[i] = inv[i] * det;
