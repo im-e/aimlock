@@ -1,6 +1,12 @@
 #pragma once
 #define _USE_MATH_DEFINES
 #include <cmath>
+
+// _USE_MATH_DEFINES only works if it comes before the first <cmath>/<math.h> in a file,
+// so make sure M_PI exists whatever the include order was
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 #include <algorithm>
 #include <iostream>
 #include <string>

@@ -28,6 +28,15 @@
     <Filter Include="src\Core">
       <UniqueIdentifier>{92BE52BA-EC39-50E6-BB3B-D96DE82F0BB3}</UniqueIdentifier>
     </Filter>
+    <Filter Include="include\Game">
+      <UniqueIdentifier>{FE50CA12-80C2-4D81-B82E-F3FE87CC5C46}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Game">
+      <UniqueIdentifier>{CFF093A0-EE6A-4CC0-91BB-6B4753BB1334}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\External">
+      <UniqueIdentifier>{72942484-E90D-43DC-8B09-8F0D9D81BBE0}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\Platform">
       <UniqueIdentifier>{EFF9FFBE-CDAD-515D-8527-40A870A1037D}</UniqueIdentifier>
     </Filter>
@@ -45,6 +54,12 @@
     <ClCompile Include="src\Platform\Window.cpp">
       <Filter>src\Platform</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Game.cpp">
+      <Filter>src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\External\stb_image.cpp">
+      <Filter>src\External</Filter>
+    </ClCompile>
     <ClCompile Include="src\main.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -55,6 +70,9 @@
     </ClInclude>
     <ClInclude Include="include\Core\Timer.h">
       <Filter>include\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Game\Game.h">
+      <Filter>include\Game</Filter>
     </ClInclude>
     <ClInclude Include="include\Platform\Window.h">
       <Filter>include\Platform</Filter>

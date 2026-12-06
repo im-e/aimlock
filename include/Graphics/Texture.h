@@ -2,8 +2,7 @@
 #include <string>
 #include <map>
 #include "Core/Core.h"
-// Only include Texture.h from one .cpp file, or stb_image will be defined twice
-#define STB_IMAGE_IMPLEMENTATION
+// stb_image's implementation is compiled once, in src/External/stb_image.cpp
 #include "External/stb_image.h"
 
 class Texture

@@ -30,8 +30,9 @@ include/
   Geometry/    Primitive shapes and static meshes
   Maths/       Vectors, matrices, quaternions, colour
   Platform/    Win32 window and input
+  Game/        The Game class: owns the window, renderer and scene, runs the frame loop
   External/    Third-party headers (stb_image, GEMLoader)
-src/           Implementation files and main.cpp
+src/           Implementation files; main.cpp just creates and runs the Game
 resources/
   models/      .gem models and their textures
   shaders/     HLSL vertex and pixel shaders
