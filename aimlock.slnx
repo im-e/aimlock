@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="aimlock.vcxproj" Id="169d73a1-ae52-44c7-9a74-08b5e91a2fb3" />
+</Solution>

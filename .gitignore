@@ -1,0 +1,77 @@
+# ---------------------------------------------------------------
+# Visual Studio
+# ---------------------------------------------------------------
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.VC.db
+*.VC.VC.opendb
+*.opensdf
+*.sdf
+*.ipch
+ipch/
+*.aps
+*.ncb
+*.vspscc
+*.vssscc
+*.psess
+*.vsp
+*.vspx
+*.diagsession
+Generated Files/
+
+# ---------------------------------------------------------------
+# Build output (project builds into build/bin and build/obj)
+# ---------------------------------------------------------------
+build/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+ARM64/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+*.tlog
+*.lastbuildstate
+*.idb
+*.pdb
+*.ilk
+*.iobj
+*.ipdb
+*.exp
+*.lib
+*.obj
+*.o
+*.pch
+*.pchi
+*.res
+*.exe
+*.dll
+*.log
+
+# Compiled shaders
+*.cso
+*.dxil
+
+# ---------------------------------------------------------------
+# Tools / OS
+# ---------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*~
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Blender backups
+*.blend1
+*.blend2
+
+# ---------------------------------------------------------------
+# Module material (lecture slides, coursework brief): not ours to publish
+# ---------------------------------------------------------------
+lectures/
