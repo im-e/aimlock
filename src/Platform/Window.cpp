@@ -52,7 +52,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 	}
 }
 
-void Window::create(int window_width, int window_height, std::string window_name, int window_x, int window_y)
+void Window::create(int window_width, int window_height, std::string window_name, int window_x, int window_y, bool fullscreen)
 {
 	WNDCLASSEX wc;
 	hinstance = GetModuleHandle(NULL);
@@ -75,10 +75,20 @@ void Window::create(int window_width, int window_height, std::string window_name
 	width = window_width;
 	height = window_height;
 	DWORD style = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
+
+	if (fullscreen)
+	{
+		// Borderless window the size of the whole screen
+		style = WS_POPUP | WS_VISIBLE;
+		window_x = 0;
+		window_y = 0;
+		width = GetSystemMetrics(SM_CXSCREEN);
+		height = GetSystemMetrics(SM_CYSCREEN);
+	}
+
+	window = this; // Set before creating the window so WndProc can use it straight away
 	hwnd = CreateWindowEx(WS_EX_APPWINDOW, wname.c_str(), wname.c_str(), style,
 		window_x, window_y, width, height, NULL, NULL, hinstance, this);
-
-	window = this;
 }
 
 void Window::processMessages()
@@ -90,4 +100,38 @@ void Window::processMessages()
 		TranslateMessage(&msg);
 		DispatchMessage(&msg);
 	}
+}
+
+void Window::lockMouse()
+{
+	ShowCursor(FALSE);
+
+	RECT rect;
+	GetWindowRect(hwnd, &rect);
+	SetCursorPos((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+}
+
+void Window::getMouseDelta(int& deltaX, int& deltaY)
+{
+	deltaX = 0;
+	deltaY = 0;
+
+	// Only take over the mouse while our window is the active one, so alt-tab still works
+	if (GetForegroundWindow() != hwnd)
+	{
+		return;
+	}
+
+	RECT rect;
+	GetWindowRect(hwnd, &rect);
+	int centreX = (rect.left + rect.right) / 2;
+	int centreY = (rect.top + rect.bottom) / 2;
+
+	POINT cursor;
+	GetCursorPos(&cursor);
+	deltaX = cursor.x - centreX;
+	deltaY = cursor.y - centreY;
+
+	// Put the cursor back in the middle ready for next frame
+	SetCursorPos(centreX, centreY);
 }

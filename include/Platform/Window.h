@@ -14,13 +14,22 @@ public:
 	int width;
 	int height;
 
-	bool keys[256];
-	int mousex;
-	int mousey;
-	bool mouseButtons[3];
+	bool keys[256] = {};
+	int mousex = 0;
+	int mousey = 0;
+	bool mouseButtons[3] = {};
 
-	void create(int window_width, int window_height, std::string window_name, int window_x = 0, int window_y = 0);
+	// With fullscreen = true the window has no border and covers the whole screen,
+	// and window_width/window_height are ignored (the screen size is used instead).
+	void create(int window_width, int window_height, std::string window_name, int window_x = 0, int window_y = 0, bool fullscreen = false);
 	void processMessages();
+
+	// Hides the cursor and moves it to the middle of the window
+	void lockMouse();
+
+	// How far the mouse moved since the last call, in pixels.
+	// Moves the cursor back to the middle of the window each time so it never hits the screen edge.
+	void getMouseDelta(int& deltaX, int& deltaY);
 
 	void updateMouse(int x, int y)
 	{

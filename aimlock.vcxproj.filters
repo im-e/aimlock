@@ -57,6 +57,12 @@
     <ClCompile Include="src\Game\Game.cpp">
       <Filter>src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\GameObject.cpp">
+      <Filter>src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\FPSCamera.cpp">
+      <Filter>src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="src\External\stb_image.cpp">
       <Filter>src\External</Filter>
     </ClCompile>
@@ -72,6 +78,12 @@
       <Filter>include\Core</Filter>
     </ClInclude>
     <ClInclude Include="include\Game\Game.h">
+      <Filter>include\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Game\GameObject.h">
+      <Filter>include\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Game\FPSCamera.h">
       <Filter>include\Game</Filter>
     </ClInclude>
     <ClInclude Include="include\Platform\Window.h">

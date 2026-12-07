@@ -162,6 +162,8 @@
     <ClCompile Include="src\Core\Core.cpp" />
     <ClCompile Include="src\External\stb_image.cpp" />
     <ClCompile Include="src\Game\Game.cpp" />
+    <ClCompile Include="src\Game\GameObject.cpp" />
+    <ClCompile Include="src\Game\FPSCamera.cpp" />
     <ClCompile Include="src\Platform\Window.cpp" />
     <ClCompile Include="src\main.cpp" />
   </ItemGroup>
@@ -169,6 +171,8 @@
     <ClInclude Include="include\Core\Core.h" />
     <ClInclude Include="include\Core\Timer.h" />
     <ClInclude Include="include\Game\Game.h" />
+    <ClInclude Include="include\Game\GameObject.h" />
+    <ClInclude Include="include\Game\FPSCamera.h" />
     <ClInclude Include="include\Platform\Window.h" />
     <ClInclude Include="include\Graphics\ConstantBuffer.h" />
     <ClInclude Include="include\Graphics\Mesh.h" />
