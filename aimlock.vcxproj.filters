@@ -43,6 +43,9 @@
     <Filter Include="resources">
       <UniqueIdentifier>{6D43250C-79E2-5D41-8080-6C7DE2F6A103}</UniqueIdentifier>
     </Filter>
+    <Filter Include="resources\levels">
+      <UniqueIdentifier>{3B0F6A2E-8C41-4E57-9D2A-6F1C7E3B9A10}</UniqueIdentifier>
+    </Filter>
     <Filter Include="resources\shaders">
       <UniqueIdentifier>{61953207-6DF3-5732-BA38-5E27ED06475A}</UniqueIdentifier>
     </Filter>
@@ -61,6 +64,9 @@
       <Filter>src\Game</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\FPSCamera.cpp">
+      <Filter>src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Level.cpp">
       <Filter>src\Game</Filter>
     </ClCompile>
     <ClCompile Include="src\External\stb_image.cpp">
@@ -85,6 +91,12 @@
     </ClInclude>
     <ClInclude Include="include\Game\FPSCamera.h">
       <Filter>include\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Game\Level.h">
+      <Filter>include\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Graphics\Light.h">
+      <Filter>include\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="include\Platform\Window.h">
       <Filter>include\Platform</Filter>
@@ -119,6 +131,12 @@
     <ClInclude Include="include\Geometry\StaticMesh.h">
       <Filter>include\Geometry</Filter>
     </ClInclude>
+    <ClInclude Include="include\Geometry\AnimatedModel.h">
+      <Filter>include\Geometry</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Graphics\Animation.h">
+      <Filter>include\Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="include\Maths\Colour.h">
       <Filter>include\Maths</Filter>
     </ClInclude>
@@ -145,6 +163,18 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <FxCompile Include="resources\shaders\AnimatedVS.hlsl">
+      <Filter>resources\shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\LitPS.hlsl">
+      <Filter>resources\shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\LitTexturedPS.hlsl">
+      <Filter>resources\shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\LitVS.hlsl">
+      <Filter>resources\shaders</Filter>
+    </FxCompile>
     <FxCompile Include="resources\shaders\StaticModelPS.hlsl">
       <Filter>resources\shaders</Filter>
     </FxCompile>
@@ -163,5 +193,16 @@
     <FxCompile Include="resources\shaders\TriangleVS.hlsl">
       <Filter>resources\shaders</Filter>
     </FxCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="resources\levels\bounce180.aimlvl">
+      <Filter>resources\levels</Filter>
+    </None>
+    <None Include="resources\levels\controlsphere.aimlvl">
+      <Filter>resources\levels</Filter>
+    </None>
+    <None Include="resources\levels\voxtargetswitch.aimlvl">
+      <Filter>resources\levels</Filter>
+    </None>
   </ItemGroup>
 </Project>

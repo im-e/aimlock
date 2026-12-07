@@ -22,18 +22,33 @@ Matrix GameObject::getWorldMatrix()
 	return translate.mul(rotate).mul(scaling);
 }
 
-void GameObject::draw(Core* core, PSOManager* psos, ShaderManager* shaders, Matrix& viewProjection)
+void GameObject::draw(Core* core, PSOManager* psos, ShaderManager* shaders, TextureManager* textures,
+	Matrix& viewProjection, DirectionalLight& sun, Vec3& cameraPosition)
 {
 	if (mesh == nullptr)
 	{
 		return;
 	}
 
+	// Vertex shader constants
 	Matrix world = getWorldMatrix();
 	shaders->updateConstantVS(shaderName, "staticMeshBuffer", "W", &world);
 	shaders->updateConstantVS(shaderName, "staticMeshBuffer", "VP", &viewProjection);
 
+	// Pixel shader constants: the sun, then this object's material
+	sun.upload(shaders, shaderName, cameraPosition);
+	shaders->updateConstantPS(shaderName, "lightBuffer", "objectColour", &colour);
+	shaders->updateConstantPS(shaderName, "lightBuffer", "uvScale", uvScale);
+	shaders->updateConstantPS(shaderName, "lightBuffer", "shininess", &shininess);
+	shaders->updateConstantPS(shaderName, "lightBuffer", "specularStrength", &specularStrength);
+
 	shaders->apply(core, shaderName);
 	psos->bind(core, shaderName);
+
+	if (textureFilename != "")
+	{
+		shaders->updateTexturePS(core, shaderName, "tex", textures->find(textureFilename));
+	}
+
 	mesh->draw(core);
 }

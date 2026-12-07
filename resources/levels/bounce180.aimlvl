@@ -1,0 +1,51 @@
+{
+	"name": "Bounce180 Arena",
+	"scenario": "Bounce180",
+
+	"sunDirection": "-0.5 -1 -0.3",
+	"sunColour": "0.9 0.95 1",
+	"ambientColour": "0.22 0.25 0.32",
+
+	"playerSpawn": "0 1.7 0",
+	"playerYaw": "0",
+
+	"objects": [
+		{ "type": "mesh", "name": "Floor", "filename": "cube", "collider": "box",
+		  "position": "0 -0.1 0", "scale": "15 0.1 15",
+		  "texture": "resources/textures/tiles/Tiles107_1K-PNG_Color.png", "uvScale": "8 8",
+		  "colour": "0.5 0.55 0.6", "shininess": "64", "specular": "0.3" },
+
+		{ "type": "mesh", "name": "North wall", "filename": "cube", "collider": "box",
+		  "position": "0 3 15.25", "scale": "15.5 3 0.25", "colour": "0.45 0.52 0.62", "specular": "0.05" },
+		{ "type": "mesh", "name": "South wall", "filename": "cube", "collider": "box",
+		  "position": "0 3 -15.25", "scale": "15.5 3 0.25", "colour": "0.45 0.52 0.62", "specular": "0.05" },
+		{ "type": "mesh", "name": "East wall", "filename": "cube", "collider": "box",
+		  "position": "15.25 3 0", "scale": "0.25 3 15", "colour": "0.4 0.47 0.57", "specular": "0.05" },
+		{ "type": "mesh", "name": "West wall", "filename": "cube", "collider": "box",
+		  "position": "-15.25 3 0", "scale": "0.25 3 15", "colour": "0.4 0.47 0.57", "specular": "0.05" },
+
+		{ "type": "mesh", "name": "Crate NE", "filename": "cube", "collider": "box",
+		  "position": "12.5 0.75 12.5", "scale": "0.75 0.75 0.75", "colour": "0.55 0.38 0.2", "specular": "0.1" },
+		{ "type": "mesh", "name": "Crate NW", "filename": "cube", "collider": "box",
+		  "position": "-12.5 0.75 12.5", "scale": "0.75 0.75 0.75", "rotation": "0 30 0", "colour": "0.6 0.42 0.22", "specular": "0.1" },
+		{ "type": "mesh", "name": "Crate SE", "filename": "cube", "collider": "box",
+		  "position": "12.5 0.75 -12.5", "scale": "0.75 0.75 0.75", "rotation": "0 -20 0", "colour": "0.5 0.35 0.18", "specular": "0.1" },
+		{ "type": "mesh", "name": "Crate SW", "filename": "cube", "collider": "box",
+		  "position": "-12.5 0.75 -12.5", "scale": "0.75 0.75 0.75", "colour": "0.55 0.38 0.2", "specular": "0.1" },
+		{ "type": "mesh", "name": "Crate SW top", "filename": "cube", "collider": "box",
+		  "position": "-12.5 1.9 -12.5", "scale": "0.4 0.4 0.4", "rotation": "0 45 0", "colour": "0.6 0.42 0.22", "specular": "0.1" },
+		{ "type": "mesh", "name": "Crate E", "filename": "cube", "collider": "box",
+		  "position": "13.5 0.5 0", "scale": "0.5 0.5 0.5", "colour": "0.5 0.35 0.18", "specular": "0.1" },
+		{ "type": "mesh", "name": "Crate W", "filename": "cube", "collider": "box",
+		  "position": "-13.5 0.5 0", "scale": "0.5 0.5 0.5", "colour": "0.5 0.35 0.18", "specular": "0.1" }
+	],
+
+	"colliders": [
+		{ "type": "collider", "name": "Ceiling", "position": "0 6.25 0", "scale": "15.5 0.25 15.5" }
+	],
+
+	"spawnZones": [
+		{ "type": "spawnzone", "name": "front", "position": "0 3 10", "size": "8 2 2" },
+		{ "type": "spawnzone", "name": "back", "position": "0 3 -10", "size": "8 2 2" }
+	]
+}

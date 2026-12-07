@@ -88,6 +88,16 @@ public:
 			q2 = -q2;
 			dp = -dp;
 		}
+		// If the rotations are (almost) the same, theta is ~0 and sin(theta) would divide by zero,
+		// so just lerp between them and normalize
+		if (dp > 0.9995f)
+		{
+			return Quaternion(
+				q1.a + ((q2.a - q1.a) * t),
+				q1.b + ((q2.b - q1.b) * t),
+				q1.c + ((q2.c - q1.c) * t),
+				q1.d + ((q2.d - q1.d) * t)).normalize();
+		}
 		float theta = acosf(dp);
 		float w1 = sinf(theta * (1.0f - t)) / sinf(theta);
 		float w2 = sinf(theta * t) / sinf(theta);

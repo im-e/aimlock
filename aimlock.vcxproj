@@ -164,6 +164,7 @@
     <ClCompile Include="src\Game\Game.cpp" />
     <ClCompile Include="src\Game\GameObject.cpp" />
     <ClCompile Include="src\Game\FPSCamera.cpp" />
+    <ClCompile Include="src\Game\Level.cpp" />
     <ClCompile Include="src\Platform\Window.cpp" />
     <ClCompile Include="src\main.cpp" />
   </ItemGroup>
@@ -173,8 +174,11 @@
     <ClInclude Include="include\Game\Game.h" />
     <ClInclude Include="include\Game\GameObject.h" />
     <ClInclude Include="include\Game\FPSCamera.h" />
+    <ClInclude Include="include\Game\Level.h" />
     <ClInclude Include="include\Platform\Window.h" />
     <ClInclude Include="include\Graphics\ConstantBuffer.h" />
+    <ClInclude Include="include\Graphics\Animation.h" />
+    <ClInclude Include="include\Graphics\Light.h" />
     <ClInclude Include="include\Graphics\Mesh.h" />
     <ClInclude Include="include\Graphics\PSOManager.h" />
     <ClInclude Include="include\Graphics\Shader.h" />
@@ -184,6 +188,7 @@
     <ClInclude Include="include\Geometry\Plane.h" />
     <ClInclude Include="include\Geometry\Sphere.h" />
     <ClInclude Include="include\Geometry\StaticMesh.h" />
+    <ClInclude Include="include\Geometry\AnimatedModel.h" />
     <ClInclude Include="include\Maths\Colour.h" />
     <ClInclude Include="include\Maths\MathsCommon.h" />
     <ClInclude Include="include\Maths\Matrix.h" />
@@ -194,6 +199,30 @@
     <ClInclude Include="include\External\stb_image.h" />
   </ItemGroup>
   <ItemGroup>
+    <FxCompile Include="resources\shaders\AnimatedVS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\LitPS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\LitTexturedPS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\LitVS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
     <FxCompile Include="resources\shaders\StaticModelPS.hlsl">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
@@ -230,6 +259,11 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </FxCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="resources\levels\bounce180.aimlvl" />
+    <None Include="resources\levels\controlsphere.aimlvl" />
+    <None Include="resources\levels\voxtargetswitch.aimlvl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
