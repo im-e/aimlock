@@ -10,6 +10,8 @@ class Texture
 public:
 	ID3D12Resource* tex;
 	int heapOffset;
+	int width = 0;  // Size in pixels
+	int height = 0;
 
 	void load(Core* core, std::string filename)
 	{
@@ -34,8 +36,10 @@ public:
 		stbi_image_free(texels);
 	}
 
-	void init(Core* core, int width, int height, int channels, void* data)
+	void init(Core* core, int textureWidth, int textureHeight, int channels, void* data)
 	{
+		width = textureWidth;
+		height = textureHeight;
 		DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM;
 
 		D3D12_HEAP_PROPERTIES heapDesc;
@@ -63,9 +67,20 @@ public:
 		D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint;
 		core->device->GetCopyableFootprints(&desc, 0, 1, 0, &footprint, NULL, NULL, &size);
 
-		unsigned int alignedWidth = ((width * channels) + 255) & ~255;
-		core->uploadResource(tex, data, alignedWidth * height,
+		// The GPU wants every row of the upload to start on a 256 byte boundary. The image rows are packed
+		// together with no gaps, so copy them into a buffer where each row is padded out to that size.
+		// (Without this, images whose rows aren't a multiple of 256 bytes, e.g. 50 pixels wide, come out skewed.)
+		unsigned int rowSize = width * channels;
+		unsigned int alignedWidth = (rowSize + 255) & ~255;
+		unsigned char* paddedData = new unsigned char[alignedWidth * height];
+		memset(paddedData, 0, alignedWidth * height);
+		for (int y = 0; y < height; y++)
+		{
+			memcpy(paddedData + y * alignedWidth, (unsigned char*)data + y * rowSize, rowSize);
+		}
+		core->uploadResource(tex, paddedData, alignedWidth * height,
 			D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, &footprint);
+		delete[] paddedData;
 
 		D3D12_CPU_DESCRIPTOR_HANDLE srvHandle = core->srvHeap.getNextCPUHandle();
 
@@ -101,5 +116,11 @@ public:
 	int find(std::string filename)
 	{
 		return textures[filename]->heapOffset;
+	}
+
+	// The texture itself, e.g. to read its size. Load it first.
+	Texture* get(std::string filename)
+	{
+		return textures[filename];
 	}
 };

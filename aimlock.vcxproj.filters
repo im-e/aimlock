@@ -69,6 +69,15 @@
     <ClCompile Include="src\Game\Level.cpp">
       <Filter>src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Settings.cpp">
+      <Filter>src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Crosshair.cpp">
+      <Filter>src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Skybox.cpp">
+      <Filter>src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Targets.cpp">
       <Filter>src\Game</Filter>
     </ClCompile>
@@ -96,6 +105,15 @@
       <Filter>include\Game</Filter>
     </ClInclude>
     <ClInclude Include="include\Game\Level.h">
+      <Filter>include\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Game\Settings.h">
+      <Filter>include\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Game\Crosshair.h">
+      <Filter>include\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Game\Skybox.h">
       <Filter>include\Game</Filter>
     </ClInclude>
     <ClInclude Include="include\Game\Targets.h">
@@ -184,6 +202,18 @@
     <FxCompile Include="resources\shaders\LitTexturedPS.hlsl">
       <Filter>resources\shaders</Filter>
     </FxCompile>
+    <FxCompile Include="resources\shaders\CrosshairPS.hlsl">
+      <Filter>resources\shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\CrosshairVS.hlsl">
+      <Filter>resources\shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\SkyboxPS.hlsl">
+      <Filter>resources\shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\SkyboxVS.hlsl">
+      <Filter>resources\shaders</Filter>
+    </FxCompile>
     <FxCompile Include="resources\shaders\LitInstancedVS.hlsl">
       <Filter>resources\shaders</Filter>
     </FxCompile>
@@ -210,6 +240,7 @@
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
+    <None Include="settings.txt" />
     <None Include="resources\levels\bounce180.aimlvl">
       <Filter>resources\levels</Filter>
     </None>

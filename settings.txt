@@ -1,0 +1,17 @@
+# aimlock settings
+# Change these and press F5 in game to reload them (the crosshair only changes on restart).
+
+# Mouse sensitivity: centimetres of mouse movement for one full 360 degree turn
+cm360 35
+
+# Your mouse's DPI, from its own software. Needed for cm360 to be right.
+dpi 1600
+
+# Horizontal field of view in degrees (103 is a common choice)
+hfov 103
+
+# VSync: on or off. Off shows each frame as soon as it is ready (less input lag, may tear)
+vsync off
+
+# Crosshair image, any PNG from resources/crosshairs
+crosshair resources/crosshairs/ZeeqPlus2.png

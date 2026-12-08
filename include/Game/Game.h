@@ -13,6 +13,9 @@
 #include "Game/FPSCamera.h"
 #include "Game/Level.h"
 #include "Game/Targets.h"
+#include "Game/Settings.h"
+#include "Game/Crosshair.h"
+#include "Game/Skybox.h"
 
 // Owns the window, the renderer and the scene, and runs the frame loop:
 // processMessages -> update(dt) -> render, until the player quits.
@@ -34,6 +37,9 @@ private:
 	// Switches to one of the loaded levels, puts the player at its spawn point and spawns its targets
 	void startLevel(int index);
 
+	// Reads settings.txt and applies the sensitivity and field of view
+	void loadSettings();
+
 	// Platform and renderer. Members are destroyed in reverse order, so these come first.
 	Window window;
 	Core core;
@@ -42,10 +48,19 @@ private:
 	TextureManager textures;
 	Timer timer;
 
+	// The player's settings (sensitivity, field of view, crosshair). F5 reloads them.
+	Settings settings;
+	bool f5WasDown = false;
+
 	// Camera
 	FPSCamera camera;
 	Matrix projection;
 	Matrix viewProjection;
+
+	Crosshair crosshair;
+
+	// The sky, drawn behind everything. The arenas have open roofs so it can be seen.
+	Skybox skybox;
 
 	// Meshes that game objects can use (loaded once, shared by many objects)
 	Cube cube;

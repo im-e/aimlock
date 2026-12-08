@@ -45,6 +45,20 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		window->updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
 		return 0;
 	}
+	case WM_INPUT:
+	{
+		// Raw mouse movement, straight from the mouse in counts. Unlike the cursor position it isn't changed by
+		// the Windows pointer speed or "enhance pointer precision", so cm/360 sensitivity is exact.
+		RAWINPUT raw;
+		UINT size = sizeof(RAWINPUT);
+		GetRawInputData((HRAWINPUT)lParam, RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER));
+		if (raw.header.dwType == RIM_TYPEMOUSE && (raw.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) == 0)
+		{
+			window->rawMouseX += raw.data.mouse.lLastX;
+			window->rawMouseY += raw.data.mouse.lLastY;
+		}
+		return DefWindowProc(hwnd, msg, wParam, lParam); // Windows wants this called for WM_INPUT
+	}
 	default:
 	{
 		return DefWindowProc(hwnd, msg, wParam, lParam);
@@ -89,6 +103,14 @@ void Window::create(int window_width, int window_height, std::string window_name
 	window = this; // Set before creating the window so WndProc can use it straight away
 	hwnd = CreateWindowEx(WS_EX_APPWINDOW, wname.c_str(), wname.c_str(), style,
 		window_x, window_y, width, height, NULL, NULL, hinstance, this);
+
+	// Ask Windows to send raw mouse movement (WM_INPUT) to this window
+	RAWINPUTDEVICE mouse;
+	mouse.usUsagePage = 0x01; // Generic desktop controls
+	mouse.usUsage = 0x02;     // Mouse
+	mouse.dwFlags = 0;
+	mouse.hwndTarget = hwnd;
+	RegisterRawInputDevices(&mouse, 1, sizeof(RAWINPUTDEVICE));
 }
 
 void Window::processMessages()
@@ -113,25 +135,22 @@ void Window::lockMouse()
 
 void Window::getMouseDelta(int& deltaX, int& deltaY)
 {
-	deltaX = 0;
-	deltaY = 0;
+	// Use the raw counts added up since last frame, then start counting again
+	deltaX = rawMouseX;
+	deltaY = rawMouseY;
+	rawMouseX = 0;
+	rawMouseY = 0;
 
 	// Only take over the mouse while our window is the active one, so alt-tab still works
 	if (GetForegroundWindow() != hwnd)
 	{
+		deltaX = 0;
+		deltaY = 0;
 		return;
 	}
 
+	// Keep the hidden cursor in the middle so clicks always land on our window
 	RECT rect;
 	GetWindowRect(hwnd, &rect);
-	int centreX = (rect.left + rect.right) / 2;
-	int centreY = (rect.top + rect.bottom) / 2;
-
-	POINT cursor;
-	GetCursorPos(&cursor);
-	deltaX = cursor.x - centreX;
-	deltaY = cursor.y - centreY;
-
-	// Put the cursor back in the middle ready for next frame
-	SetCursorPos(centreX, centreY);
+	SetCursorPos((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
 }

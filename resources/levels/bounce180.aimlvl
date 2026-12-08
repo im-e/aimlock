@@ -13,26 +13,51 @@
 	"targetCountMax": "7",
 	"targetSize": "0.28",
 	"spawnAngle": "180",
-	"spawnDistance": "5 12",
+	"spawnDistance": "8 14",
 	"spawnHeight": "1 3",
 
 	"objects": [
 		{ "type": "mesh", "name": "Floor", "filename": "cube", "collider": "box",
-		  "position": "0 -0.1 6", "scale": "15 0.1 9",
-		  "texture": "resources/textures/tiles/Tiles052_1K-PNG_Color.png", "uvScale": "4 2.4",
+		  "position": "0 -0.1 7", "scale": "16.5 0.1 10",
+		  "texture": "resources/textures/tiles/Tiles052_1K-PNG_Color.png", "uvScale": "4.4 2.67",
 		  "colour": "1 1 1", "shininess": "64", "specular": "0.3" },
 
 		{ "type": "mesh", "name": "North wall", "filename": "cube", "collider": "box",
-		  "position": "0 3 15.25", "scale": "15.5 3 0.25", "colour": "0.45 0.52 0.62", "specular": "0.05" },
+		  "position": "0 3 17.25", "scale": "17 3 0.25",
+		  "texture": "resources/textures/tiles/Tiles007_1K-JPG_Color.jpg", "uvScale": "11.33 2",
+		  "colour": "0.62 0.7 0.82", "shininess": "32", "specular": "0.1" },
 		{ "type": "mesh", "name": "South wall", "filename": "cube", "collider": "box",
-		  "position": "0 3 -3.25", "scale": "15.5 3 0.25", "colour": "0.45 0.52 0.62", "specular": "0.05" },
+		  "position": "0 3 -3.25", "scale": "17 3 0.25",
+		  "texture": "resources/textures/tiles/Tiles007_1K-JPG_Color.jpg", "uvScale": "11.33 2",
+		  "colour": "0.62 0.7 0.82", "shininess": "32", "specular": "0.1" },
 		{ "type": "mesh", "name": "East wall", "filename": "cube", "collider": "box",
-		  "position": "15.25 3 6", "scale": "0.25 3 9", "colour": "0.4 0.47 0.57", "specular": "0.05" },
+		  "position": "16.75 3 7", "scale": "0.25 3 10",
+		  "texture": "resources/textures/tiles/Tiles007_1K-JPG_Color.jpg", "uvScale": "6.67 2",
+		  "colour": "0.58 0.66 0.78", "shininess": "32", "specular": "0.1" },
 		{ "type": "mesh", "name": "West wall", "filename": "cube", "collider": "box",
-		  "position": "-15.25 3 6", "scale": "0.25 3 9", "colour": "0.4 0.47 0.57", "specular": "0.05" }
+		  "position": "-16.75 3 7", "scale": "0.25 3 10",
+		  "texture": "resources/textures/tiles/Tiles007_1K-JPG_Color.jpg", "uvScale": "6.67 2",
+		  "colour": "0.58 0.66 0.78", "shininess": "32", "specular": "0.1" },
+
+		{ "type": "mesh", "name": "North roof ledge", "filename": "cube", "collider": "none",
+		  "position": "0 6.25 16", "scale": "17 0.25 1.5",
+		  "texture": "resources/textures/marble/Marble012_1K-PNG_Color.png", "uvScale": "11.33 1",
+		  "colour": "0.85 0.86 0.9", "shininess": "48", "specular": "0.2" },
+		{ "type": "mesh", "name": "South roof ledge", "filename": "cube", "collider": "none",
+		  "position": "0 6.25 -2", "scale": "17 0.25 1.5",
+		  "texture": "resources/textures/marble/Marble012_1K-PNG_Color.png", "uvScale": "11.33 1",
+		  "colour": "0.85 0.86 0.9", "shininess": "48", "specular": "0.2" },
+		{ "type": "mesh", "name": "East roof ledge", "filename": "cube", "collider": "none",
+		  "position": "15.5 6.25 7", "scale": "1.5 0.25 7.5",
+		  "texture": "resources/textures/marble/Marble012_1K-PNG_Color.png", "uvScale": "1 5",
+		  "colour": "0.85 0.86 0.9", "shininess": "48", "specular": "0.2" },
+		{ "type": "mesh", "name": "West roof ledge", "filename": "cube", "collider": "none",
+		  "position": "-15.5 6.25 7", "scale": "1.5 0.25 7.5",
+		  "texture": "resources/textures/marble/Marble012_1K-PNG_Color.png", "uvScale": "1 5",
+		  "colour": "0.85 0.86 0.9", "shininess": "48", "specular": "0.2" }
 	],
 
 	"colliders": [
-		{ "type": "collider", "name": "Ceiling", "position": "0 6.25 6", "scale": "15.5 0.25 9.5" }
+		{ "type": "collider", "name": "Ceiling", "position": "0 6.25 7", "scale": "17 0.25 10.5" }
 	]
 }

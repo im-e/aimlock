@@ -217,6 +217,28 @@ void TargetManager::updateBounce(Target& target, float dt)
 		target.velocity.y = target.jumpSpeed;
 	}
 
+	// Never let it come closer to the player than the near edge of the field. Turning is gradual, so a fast
+	// target could otherwise cut inside the edge before it has turned round. If it is too close, put it back
+	// on the edge and take away the part of its velocity that was heading towards the player.
+	float flatDistance = 0.0f;
+	float flatAngle = 0.0f;
+	level->getFieldAngleAndDistance(target.position, flatAngle, flatDistance);
+	if (flatDistance < level->spawnDistanceMin && flatDistance > 0.0f)
+	{
+		Vec3 away = target.position - level->playerSpawn;
+		away.y = 0.0f;
+		away = away.normalize();
+		target.position.x = level->playerSpawn.x + away.x * level->spawnDistanceMin;
+		target.position.z = level->playerSpawn.z + away.z * level->spawnDistanceMin;
+
+		float towardsPlayer = -(target.velocity.x * away.x + target.velocity.z * away.z);
+		if (towardsPlayer > 0.0f)
+		{
+			target.velocity.x += away.x * towardsPlayer;
+			target.velocity.z += away.z * towardsPlayer;
+		}
+	}
+
 	// Check if it is near the edge of the field. Turning is gradual, so it starts turning a little
 	// before the real edge (TURN_MARGIN) to stop it drifting too far out before it comes back.
 	float angle = 0.0f;

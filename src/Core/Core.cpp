@@ -57,6 +57,16 @@ void Core::init(HWND hwnd, int _width, int _height)
 	scDesc.BufferCount = 2;
 	scDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 
+	// With a flip swap chain, turning vsync off only really works if the swap chain allows tearing.
+	// Ask Windows if it supports that, and if so create the swap chain with the tearing flag.
+	BOOL allowTearing = FALSE;
+	factory->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing));
+	tearingSupported = (allowTearing == TRUE);
+	if (tearingSupported)
+	{
+		scDesc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+	}
+
 	IDXGISwapChain1* swapChain1;
 	factory->CreateSwapChainForHwnd(graphicsQueue, hwnd, &scDesc, NULL, NULL, &swapChain1);
 	swapChain1->QueryInterface(&swapchain);
@@ -251,7 +261,18 @@ void Core::finishFrame()
 	Barrier::add(backbuffers[frameIndex], D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT, getCommandList());
 	runCommandList();
 	graphicsQueueFence[frameIndex].signal(graphicsQueue);
-	swapchain->Present(1, 0);
+	if (vsync)
+	{
+		swapchain->Present(1, 0); // Wait for 1 monitor refresh
+	}
+	else if (tearingSupported)
+	{
+		swapchain->Present(0, DXGI_PRESENT_ALLOW_TEARING); // Show it now, don't wait
+	}
+	else
+	{
+		swapchain->Present(0, 0);
+	}
 }
 
 void Core::uploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size,

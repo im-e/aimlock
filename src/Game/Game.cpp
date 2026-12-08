@@ -13,7 +13,14 @@ void Game::init()
 	sphere.init(&core, &psos, &shaders, 16, 24, 1.0f); // Radius 1, targets scale it to their own size
 	targets.init(&core, &psos, &shaders, &sphere.mesh);
 
-	projection = Matrix::perspective(0.1f, 1000.0f, (float)WIDTH / (float)HEIGHT, 60.0f);
+	// Sensitivity and field of view come from the settings file
+	loadSettings();
+
+	// The crosshair image, drawn in the middle of the screen
+	crosshair.init(&core, &psos, &shaders, &textures, settings.crosshair, WIDTH, HEIGHT);
+
+	// The sky, a panorama image wrapped around the camera
+	skybox.init(&core, &psos, &shaders, &textures, &sphere.mesh, "resources/skybox/sky_06_2k.png");
 
 	// Seed the random numbers used to place and move targets
 	srand((unsigned int)time(nullptr));
@@ -77,6 +84,13 @@ void Game::update(float dt)
 	window.getMouseDelta(mouseDeltaX, mouseDeltaY);
 	camera.update(mouseDeltaX, mouseDeltaY);
 
+	// F5 reloads settings.txt, so sensitivity and FOV can be tweaked without restarting
+	if (window.keys[VK_F5] && !f5WasDown)
+	{
+		loadSettings();
+	}
+	f5WasDown = window.keys[VK_F5];
+
 	// Number keys switch arena
 	for (int i = 0; i < levels.size() && i < 9; i++)
 	{
@@ -132,6 +146,9 @@ void Game::render()
 	}
 	Level& level = levels[currentLevel];
 
+	// Sky first. It doesn't write to the depth buffer, so the level is drawn over it.
+	skybox.draw(&core, &psos, &shaders, &textures, viewProjection, camera.position);
+
 	for (int i = 0; i < level.objects.size(); i++)
 	{
 		level.objects[i].draw(&core, &psos, &shaders, &textures, viewProjection, level.sun, camera.position);
@@ -161,14 +178,8 @@ void Game::render()
 	// All the targets in one instanced draw call
 	targets.draw(&core, &psos, &shaders, viewProjection, level.sun, camera.position);
 
-	// Crosshair: a tiny cube just in front of the camera, so the player can see where shots go
-	GameObject crosshair;
-	crosshair.init("Crosshair", &cube.mesh, "Lit");
-	crosshair.position = camera.position + camera.getForward() * 0.5f;
-	crosshair.scale = Vec3(0.0015f, 0.0015f, 0.0015f);
-	crosshair.colour = Vec3(0.8f, 4.0f, 1.2f); // Over 1 so it stays bright green even on its shaded side
-	crosshair.specularStrength = 0.0f;
-	crosshair.draw(&core, &psos, &shaders, &textures, viewProjection, level.sun, camera.position);
+	// Crosshair last, so it is drawn on top of everything
+	crosshair.draw(&core, &psos, &shaders, &textures);
 }
 
 void Game::startLevel(int index)
@@ -184,6 +195,28 @@ void Game::startLevel(int index)
 	camera.yaw = levels[index].playerYaw * (float)M_PI / 180.0f;
 	camera.pitch = 0.0f;
 
+	// Turn the sky so its sun is on the same side as this level's sun
+	skybox.lineUpWithSun(levels[index].sun);
+
 	// New set of targets and a fresh score
 	targets.reset(levels[index]);
+}
+
+void Game::loadSettings()
+{
+	settings.load("settings.txt");
+
+	// Sensitivity: how far to turn for each count the mouse sends
+	camera.sensitivity = settings.getRadiansPerCount();
+
+	// VSync on or off, used the next time a frame is shown
+	core.vsync = settings.vsync;
+
+	// The projection matrix wants the vertical FOV, so work it out from the horizontal one for a 16:9 screen
+	float aspect = (float)WIDTH / (float)HEIGHT;
+	float verticalFov = settings.getVerticalFov(aspect);
+	projection = Matrix::perspective(0.1f, 1000.0f, aspect, verticalFov);
+
+	OutputDebugStringA(("Settings: " + std::to_string(settings.cm360) + " cm/360 at " + std::to_string((int)settings.dpi) +
+		" DPI, " + std::to_string(settings.horizontalFov) + " horizontal FOV (" + std::to_string(verticalFov) + " vertical)\n").c_str());
 }

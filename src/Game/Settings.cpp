@@ -1,0 +1,99 @@
+#include "Game/Settings.h"
+#include <fstream>
+#include <sstream>
+#include <cmath>
+#include <Windows.h>
+
+bool Settings::load(std::string filename)
+{
+	std::ifstream file(filename);
+	if (!file.is_open())
+	{
+		OutputDebugStringA(("Settings file not found, using the defaults: " + filename + "\n").c_str());
+		return false;
+	}
+
+	std::string line;
+	while (std::getline(file, line))
+	{
+		// Skip empty lines and comments
+		if (line.empty() || line[0] == '#')
+		{
+			continue;
+		}
+
+		// The first word is the name, the rest of the line is the value
+		std::stringstream lineStream(line);
+		std::string name;
+		lineStream >> name;
+		std::string value;
+		std::getline(lineStream >> std::ws, value);
+		if (value.empty())
+		{
+			continue;
+		}
+
+		if (name == "cm360")
+		{
+			cm360 = std::stof(value);
+		}
+		else if (name == "dpi")
+		{
+			dpi = std::stof(value);
+		}
+		else if (name == "hfov")
+		{
+			horizontalFov = std::stof(value);
+		}
+		else if (name == "vsync")
+		{
+			// "on", "true" or "1" turn it on, anything else turns it off
+			vsync = (value == "on" || value == "true" || value == "1");
+		}
+		else if (name == "crosshair")
+		{
+			crosshair = value;
+		}
+		else
+		{
+			OutputDebugStringA(("Unknown setting: " + name + "\n").c_str());
+		}
+	}
+
+	// Keep the numbers sensible so a typo can't break the game
+	if (cm360 < 1.0f)
+	{
+		cm360 = 1.0f;
+	}
+	if (dpi < 50.0f)
+	{
+		dpi = 50.0f;
+	}
+	if (horizontalFov < 30.0f)
+	{
+		horizontalFov = 30.0f;
+	}
+	if (horizontalFov > 150.0f)
+	{
+		horizontalFov = 150.0f;
+	}
+	return true;
+}
+
+float Settings::getRadiansPerCount()
+{
+	// One full turn needs this many counts: cm360 is in centimetres, DPI is counts per inch, and 1 inch = 2.54 cm
+	float countsPer360 = (cm360 / 2.54f) * dpi;
+	float fullTurn = 2.0f * 3.14159265f;
+	return fullTurn / countsPer360;
+}
+
+float Settings::getVerticalFov(float aspect)
+{
+	// The screen is aspect times wider than it is tall, so at the same distance:
+	// tan(vertical / 2) = tan(horizontal / 2) / aspect
+	float degToRad = 3.14159265f / 180.0f;
+	float halfHorizontal = horizontalFov / 2.0f * degToRad;
+	float halfVertical = atanf(tanf(halfHorizontal) / aspect);
+	return halfVertical * 2.0f / degToRad;
+}

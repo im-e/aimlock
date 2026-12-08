@@ -36,8 +36,21 @@ src/           Implementation files; main.cpp just creates and runs the Game
 resources/
   models/      .gem models and their textures
   shaders/     HLSL vertex and pixel shaders
+  skybox/      The sky panorama drawn around the arenas
   textures/    Surface textures
 ```
+
+## Settings
+
+`settings.txt` in the project folder holds the player's settings, one `name value` per line:
+
+- `cm360`: centimetres of mouse movement for a full 360 degree turn
+- `dpi`: the mouse's DPI, so `cm360` comes out right
+- `hfov`: horizontal field of view in degrees
+- `vsync`: `on` or `off` (off by default, for the lowest input lag)
+- `crosshair`: the crosshair image, any PNG in `resources/crosshairs`
+
+Mouse look uses raw input, so Windows pointer speed and acceleration don't change the sensitivity. Press F5 in game to reload the sensitivity, FOV and vsync.
 
 ## Third-party code
 

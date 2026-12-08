@@ -119,6 +119,12 @@ public:
 	int width;
 	int height;
 
+	// VSync on waits for the monitor's refresh before showing each frame (no tearing, but more input lag).
+	// Off shows frames as soon as they are ready. Set by the Game from settings.txt.
+	bool vsync = false;
+	// True if the GPU and Windows let frames be shown straight away with vsync off (checked in init)
+	bool tearingSupported = false;
+
 	void init(HWND hwnd, int _width, int _height);
 	void resetCommandList();
 	ID3D12GraphicsCommandList4* getCommandList();
