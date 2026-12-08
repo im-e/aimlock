@@ -75,6 +75,9 @@
     <ClCompile Include="src\Game\Crosshair.cpp">
       <Filter>src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Hud.cpp">
+      <Filter>src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Skybox.cpp">
       <Filter>src\Game</Filter>
     </ClCompile>
@@ -111,6 +114,9 @@
       <Filter>include\Game</Filter>
     </ClInclude>
     <ClInclude Include="include\Game\Crosshair.h">
+      <Filter>include\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Game\Hud.h">
       <Filter>include\Game</Filter>
     </ClInclude>
     <ClInclude Include="include\Game\Skybox.h">
@@ -200,6 +206,12 @@
       <Filter>resources\shaders</Filter>
     </FxCompile>
     <FxCompile Include="resources\shaders\LitTexturedPS.hlsl">
+      <Filter>resources\shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\HudTextPS.hlsl">
+      <Filter>resources\shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\HudVS.hlsl">
       <Filter>resources\shaders</Filter>
     </FxCompile>
     <FxCompile Include="resources\shaders\CrosshairPS.hlsl">

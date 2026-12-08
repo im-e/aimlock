@@ -149,8 +149,16 @@ void TargetManager::spawnTarget()
 		target.moveSpeed = target.velocity.length();
 		target.desiredVelocity = target.velocity; // Happy going this way until it reaches the edge of the field
 
-		// Start part way through a jump, so they don't all bounce at the same time
-		target.velocity.y = randomRange(-target.jumpSpeed, target.jumpSpeed);
+		// Start part way through a jump, so they don't all bounce at the same time.
+		// Pick how high off the floor it starts, then the up/down speed that matches that point of the jump,
+		// so it never goes higher than jumpHeight (otherwise it could fly out through the roof).
+		float startHeight = randomRange(0.0f, jumpHeight);
+		target.position.y = target.radius + startHeight;
+		target.velocity.y = sqrtf(2.0f * GRAVITY * (jumpHeight - startHeight));
+		if (rand() % 2 == 0)
+		{
+			target.velocity.y = -target.velocity.y; // On its way down
+		}
 	}
 	else if (scenario == SCENARIO_CONTROLSPHERE)
 	{
@@ -217,27 +225,9 @@ void TargetManager::updateBounce(Target& target, float dt)
 		target.velocity.y = target.jumpSpeed;
 	}
 
-	// Never let it come closer to the player than the near edge of the field. Turning is gradual, so a fast
-	// target could otherwise cut inside the edge before it has turned round. If it is too close, put it back
-	// on the edge and take away the part of its velocity that was heading towards the player.
-	float flatDistance = 0.0f;
-	float flatAngle = 0.0f;
-	level->getFieldAngleAndDistance(target.position, flatAngle, flatDistance);
-	if (flatDistance < level->spawnDistanceMin && flatDistance > 0.0f)
-	{
-		Vec3 away = target.position - level->playerSpawn;
-		away.y = 0.0f;
-		away = away.normalize();
-		target.position.x = level->playerSpawn.x + away.x * level->spawnDistanceMin;
-		target.position.z = level->playerSpawn.z + away.z * level->spawnDistanceMin;
-
-		float towardsPlayer = -(target.velocity.x * away.x + target.velocity.z * away.z);
-		if (towardsPlayer > 0.0f)
-		{
-			target.velocity.x += away.x * towardsPlayer;
-			target.velocity.z += away.z * towardsPlayer;
-		}
-	}
+	// Hard limits: never outside the field, never through a wall or the ceiling
+	keepInsideField(target);
+	bounceOffColliders(target);
 
 	// Check if it is near the edge of the field. Turning is gradual, so it starts turning a little
 	// before the real edge (TURN_MARGIN) to stop it drifting too far out before it comes back.
@@ -273,6 +263,140 @@ void TargetManager::updateBounce(Target& target, float dt)
 	}
 	target.velocity.x += change.x;
 	target.velocity.z += change.z;
+}
+
+void TargetManager::keepInsideField(Target& target)
+{
+	// Turning is gradual, so a fast target can go past the edge of the field before it has turned round.
+	// This stops it at the edge: put it back on the edge and take away the part of its velocity
+	// that is still heading out.
+	float angle = 0.0f;
+	float distance = 0.0f;
+	level->getFieldAngleAndDistance(target.position, angle, distance);
+	if (distance <= 0.0f)
+	{
+		return;
+	}
+
+	bool hitEdge = false;
+
+	// Too close to the player, or too far away
+	if (distance < level->spawnDistanceMin || distance > level->spawnDistanceMax)
+	{
+		float newDistance = level->spawnDistanceMin;
+		if (distance > level->spawnDistanceMax)
+		{
+			newDistance = level->spawnDistanceMax;
+		}
+
+		// "out" points from the player towards the target (flat), or the other way if it is too close
+		Vec3 out = target.position - level->playerSpawn;
+		out.y = 0.0f;
+		out = out.normalize();
+		target.position.x = level->playerSpawn.x + out.x * newDistance;
+		target.position.z = level->playerSpawn.z + out.z * newDistance;
+		if (distance < level->spawnDistanceMin)
+		{
+			out = -out;
+		}
+
+		float outSpeed = target.velocity.x * out.x + target.velocity.z * out.z;
+		if (outSpeed > 0.0f)
+		{
+			target.velocity.x -= out.x * outSpeed;
+			target.velocity.z -= out.z * outSpeed;
+		}
+		distance = newDistance;
+		hitEdge = true;
+	}
+
+	// Past the left or right edge of the field (e.g. more than 90 degrees to the side in a 180 degree field)
+	float halfAngle = level->spawnAngle / 2.0f;
+	if (angle > halfAngle || angle < -halfAngle)
+	{
+		float edgeAngle = halfAngle;
+		if (angle < 0.0f)
+		{
+			edgeAngle = -halfAngle;
+		}
+		Vec3 edgePoint = level->getFieldPoint(edgeAngle, distance, target.position.y);
+		target.position.x = edgePoint.x;
+		target.position.z = edgePoint.z;
+
+		// The direction that goes round the circle past this edge. Points on the field are
+		// (sin(a), cos(a)) * distance, so going round to a bigger angle a is the direction (cos(a), -sin(a)).
+		float radians = (level->playerYaw + edgeAngle) * (float)M_PI / 180.0f;
+		Vec3 out = Vec3(cosf(radians), 0.0f, -sinf(radians));
+		if (edgeAngle < 0.0f)
+		{
+			out = -out;
+		}
+
+		float outSpeed = target.velocity.x * out.x + target.velocity.z * out.z;
+		if (outSpeed > 0.0f)
+		{
+			target.velocity.x -= out.x * outSpeed;
+			target.velocity.z -= out.z * outSpeed;
+		}
+		hitEdge = true;
+	}
+
+	// It reached the edge, so make sure it now wants to head back into the field
+	if (hitEdge)
+	{
+		Vec3 goal = level->randomFieldPoint();
+		Vec3 toGoal = goal - target.position;
+		toGoal.y = 0.0f;
+		target.desiredVelocity = toGoal.normalize() * target.moveSpeed;
+		target.wasOutsideField = true;
+	}
+}
+
+void TargetManager::bounceOffColliders(Target& target)
+{
+	for (int i = 0; i < level->colliders.size(); i++)
+	{
+		AABB& box = level->colliders[i].box;
+
+		// The closest point in the box to the middle of the sphere
+		Vec3 closest = target.position;
+		for (int axis = 0; axis < 3; axis++)
+		{
+			if (closest.v[axis] < box.min.v[axis])
+			{
+				closest.v[axis] = box.min.v[axis];
+			}
+			if (closest.v[axis] > box.max.v[axis])
+			{
+				closest.v[axis] = box.max.v[axis];
+			}
+		}
+
+		// If that point is closer than the radius, the sphere has gone into the box
+		Vec3 fromBox = target.position - closest;
+		float gap = fromBox.length();
+		if (gap >= target.radius || gap <= 0.0f)
+		{
+			continue; // Not touching (or the middle is right inside the box, which the field limits stop happening)
+		}
+
+		// Push it back out so it is just touching, then bounce: flip the part of the velocity going into the box
+		Vec3 normal = fromBox * (1.0f / gap);
+		target.position += normal * (target.radius - gap);
+
+		float intoBox = Dot(target.velocity, normal);
+		if (intoBox < 0.0f)
+		{
+			target.velocity -= normal * (2.0f * intoBox);
+		}
+
+		// Also flip where it wants to go, so it doesn't steer straight back into the wall
+		float wantIntoBox = Dot(target.desiredVelocity, normal);
+		if (wantIntoBox < 0.0f)
+		{
+			target.desiredVelocity -= normal * (2.0f * wantIntoBox);
+		}
+	}
 }
 
 void TargetManager::updateControlsphere(Target& target, float dt)
@@ -321,6 +445,51 @@ void TargetManager::updateDrift(Target& target, float dt)
 bool TargetManager::isClickingScenario()
 {
 	return scenario == SCENARIO_BOUNCE180;
+}
+
+float TargetManager::getAccuracy()
+{
+	if (isClickingScenario())
+	{
+		if (shots == 0)
+		{
+			return 0.0f; // Nothing fired yet, and don't divide by zero
+		}
+		return (float)hits / (float)shots * 100.0f;
+	}
+
+	if (timeHeld <= 0.0f)
+	{
+		return 0.0f;
+	}
+	return timeOnTarget / timeHeld * 100.0f;
+}
+
+int TargetManager::getScore()
+{
+	if (scenario == SCENARIO_BOUNCE180)
+	{
+		return hits; // Every hit destroys a target, so hits are kills
+	}
+	if (scenario == SCENARIO_VOXTARGETSWITCH)
+	{
+		return kills;
+	}
+	// Controlsphere can't be killed, so score the tracking: 100 points per second on target
+	return (int)(timeOnTarget * 100.0f);
+}
+
+std::string TargetManager::getScenarioName()
+{
+	if (scenario == SCENARIO_CONTROLSPHERE)
+	{
+		return "Controlsphere";
+	}
+	if (scenario == SCENARIO_VOXTARGETSWITCH)
+	{
+		return "VoxTargetSwitch";
+	}
+	return "Bounce180";
 }
 
 int TargetManager::findTargetHit(Ray& ray)

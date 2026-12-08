@@ -2,6 +2,30 @@
 #include "Maths/Vec3.h"
 #include <cstdlib>
 #include <ctime>
+#include <cmath>
+#include <string>
+
+// Writes a number with one decimal place, e.g. 87.5
+static std::string oneDecimal(float value)
+{
+	int tenths = (int)(value * 10.0f + 0.5f);
+	return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10);
+}
+
+// Writes seconds as minutes:seconds, e.g. 0:45. Rounds up, so the clock shows 0:01 until it really ends.
+static std::string clockTime(float seconds)
+{
+	int wholeSeconds = (int)ceilf(seconds);
+	int minutes = wholeSeconds / 60;
+	int secondsLeft = wholeSeconds % 60;
+	std::string text = std::to_string(minutes) + ":";
+	if (secondsLeft < 10)
+	{
+		text += "0";
+	}
+	text += std::to_string(secondsLeft);
+	return text;
+}
 
 void Game::init()
 {
@@ -18,6 +42,9 @@ void Game::init()
 
 	// The crosshair image, drawn in the middle of the screen
 	crosshair.init(&core, &psos, &shaders, &textures, settings.crosshair, WIDTH, HEIGHT);
+
+	// Timer and results text
+	hud.init(&core, &psos, &shaders, WIDTH, HEIGHT, "resources/fonts/static/SpaceGrotesk-Bold.ttf", "Space Grotesk");
 
 	// The sky, a panorama image wrapped around the camera
 	skybox.init(&core, &psos, &shaders, &textures, &sphere.mesh, "resources/skybox/sky_06_2k.png");
@@ -114,11 +141,39 @@ void Game::update(float dt)
 		return;
 	}
 
-	targets.update(dt);
+	// R restarts the round in the same arena
+	if (window.keys['R'] && !rWasDown)
+	{
+		startLevel(currentLevel);
+	}
+	rWasDown = window.keys['R'];
 
 	// The player aims from the middle of the screen
 	Ray aim(camera.position, camera.getForward());
 	bool mouseDown = window.mouseButtons[0];
+
+	// Round over: the targets stay still and nothing can be shot until the player restarts
+	if (roundOver)
+	{
+		mouseWasDown = mouseDown;
+		return;
+	}
+
+	// 3 second countdown before the round: the targets wait and nothing can be shot yet
+	if (!roundStarted)
+	{
+		countdownLeft -= dt;
+		if (countdownLeft <= 0.0f)
+		{
+			countdownLeft = 0.0f;
+			roundStarted = true;
+			timeLeft = ROUND_LENGTH;
+		}
+		mouseWasDown = mouseDown;
+		return;
+	}
+
+	targets.update(dt);
 
 	if (targets.isClickingScenario())
 	{
@@ -134,6 +189,26 @@ void Game::update(float dt)
 		targets.track(aim, mouseDown, dt);
 	}
 	mouseWasDown = mouseDown;
+
+	// Count down. When it reaches zero the round is over and the results are shown.
+	timeLeft -= dt;
+	if (timeLeft <= 0.0f)
+	{
+		timeLeft = 0.0f;
+		roundOver = true;
+
+		std::string results = targets.getScenarioName() + " finished. Accuracy " + oneDecimal(targets.getAccuracy()) + "%";
+		if (targets.isClickingScenario())
+		{
+			results += " (" + std::to_string(targets.hits) + " hits / " + std::to_string(targets.shots) + " shots)";
+		}
+		else
+		{
+			results += " (" + oneDecimal(targets.timeOnTarget) + "s on target / " + oneDecimal(targets.timeHeld) + "s held, " +
+				std::to_string(targets.kills) + " kills)";
+		}
+		OutputDebugStringA((results + "\n").c_str());
+	}
 }
 
 void Game::render()
@@ -180,6 +255,63 @@ void Game::render()
 
 	// Crosshair last, so it is drawn on top of everything
 	crosshair.draw(&core, &psos, &shaders, &textures);
+
+	// Timer and results go over the top of everything
+	addHudText();
+	hud.draw(&core, &psos, &shaders);
+}
+
+void Game::addHudText()
+{
+	float centreX = WIDTH / 2.0f;
+
+	if (!roundOver)
+	{
+		// Timer at the top middle of the screen
+		hud.addTextCentred(clockTime(timeLeft), centreX, 28.0f, 72.0f);
+
+		// Scenario name at the bottom middle
+		hud.addTextCentred(targets.getScenarioName(), centreX, HEIGHT - 90.0f, 40.0f);
+
+		// Big 3, 2, 1 in the middle before the round starts
+		if (!roundStarted)
+		{
+			int number = (int)ceilf(countdownLeft);
+			hud.addTextCentred(std::to_string(number), centreX, 300.0f, 240.0f);
+		}
+		return;
+	}
+
+	// Round over: the results in the middle of the screen
+	float top = 200.0f;
+	hud.addTextCentred(targets.getScenarioName() + " Results", centreX, top + 30.0f, 72.0f);
+
+	hud.addTextCentred("SCORE", centreX, top + 150.0f, 40.0f);
+	hud.addTextCentred(std::to_string(targets.getScore()), centreX, top + 195.0f, 120.0f);
+
+	hud.addTextCentred("Accuracy " + oneDecimal(targets.getAccuracy()) + "%", centreX, top + 360.0f, 72.0f);
+
+	// The numbers behind the score and accuracy
+	std::string details;
+	if (targets.scenario == SCENARIO_BOUNCE180)
+	{
+		// Clicking: accuracy is hits out of shots
+		details = std::to_string(targets.hits) + " kills from " + std::to_string(targets.shots) + " shots";
+	}
+	else if (targets.scenario == SCENARIO_VOXTARGETSWITCH)
+	{
+		// Switching: accuracy is time on target out of the time fire was held
+		details = std::to_string(targets.kills) + " kills, " + oneDecimal(targets.timeOnTarget) + "s on target of " +
+			oneDecimal(targets.timeHeld) + "s held";
+	}
+	else
+	{
+		// Tracking: 100 points for every second on target
+		details = oneDecimal(targets.timeOnTarget) + "s on target of " + oneDecimal(targets.timeHeld) + "s held";
+	}
+	hud.addTextCentred(details, centreX, top + 470.0f, 40.0f);
+
+	hud.addTextCentred("R to play again     1 2 3 to change scenario", centreX, top + 580.0f, 40.0f);
 }
 
 void Game::startLevel(int index)
@@ -200,6 +332,12 @@ void Game::startLevel(int index)
 
 	// New set of targets and a fresh score
 	targets.reset(levels[index]);
+
+	// Fresh 60 second round, after a 3 second countdown
+	timeLeft = ROUND_LENGTH;
+	countdownLeft = COUNTDOWN_LENGTH;
+	roundStarted = false;
+	roundOver = false;
 }
 
 void Game::loadSettings()

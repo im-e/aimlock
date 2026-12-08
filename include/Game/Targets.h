@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <string>
 #include "Core/Core.h"
 #include "Graphics/Mesh.h"
 #include "Graphics/PSOManager.h"
@@ -80,6 +81,16 @@ public:
 	// True if this scenario is played by clicking, false if it is played by holding the mouse on targets
 	bool isClickingScenario();
 
+	// Accuracy so far, as a percentage from 0 to 100.
+	// Clicking: hits out of shots. Tracking and switching: time on a target out of the time the mouse was held.
+	float getAccuracy();
+
+	// Score for the round. Bounce180 and VoxTargetSwitch: kills. Controlsphere: 100 points for each second on target.
+	int getScore();
+
+	// The scenario's name to show on screen, e.g. "Bounce180"
+	std::string getScenarioName();
+
 	// Clicking: fires one shot. If it hits a target before a wall, the target is destroyed and a new one spawns.
 	void shoot(Ray ray);
 
@@ -103,6 +114,12 @@ private:
 	void updateBounce(Target& target, float dt);
 	void updateControlsphere(Target& target, float dt);
 	void updateDrift(Target& target, float dt);
+
+	// Bounce180: keeps a target inside the spawn field (its angle and distance from the player)
+	void keepInsideField(Target& target);
+
+	// Bounce180: bounces a target off any wall or ceiling it has gone into
+	void bounceOffColliders(Target& target);
 
 	// The closest target the ray hits before it hits a wall. Returns its index, or -1 for none.
 	int findTargetHit(Ray& ray);

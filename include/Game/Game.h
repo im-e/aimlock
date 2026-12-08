@@ -16,6 +16,7 @@
 #include "Game/Settings.h"
 #include "Game/Crosshair.h"
 #include "Game/Skybox.h"
+#include "Game/Hud.h"
 
 // Owns the window, the renderer and the scene, and runs the frame loop:
 // processMessages -> update(dt) -> render, until the player quits.
@@ -39,6 +40,9 @@ private:
 
 	// Reads settings.txt and applies the sensitivity and field of view
 	void loadSettings();
+
+	// Puts the timer, the live accuracy and (at the end of a round) the results on the HUD
+	void addHudText();
 
 	// Platform and renderer. Members are destroyed in reverse order, so these come first.
 	Window window;
@@ -74,6 +78,19 @@ private:
 	// The targets in the current level. Left click shoots.
 	TargetManager targets;
 	bool mouseWasDown = false;
+
+	// Every scenario is a 60 second round, after a 3 second countdown.
+	// When the clock runs out the targets stop and the results are shown. R plays again.
+	static constexpr float ROUND_LENGTH = 60.0f;
+	static constexpr float COUNTDOWN_LENGTH = 3.0f;
+	float timeLeft = ROUND_LENGTH;
+	float countdownLeft = COUNTDOWN_LENGTH;
+	bool roundStarted = false; // False during the countdown
+	bool roundOver = false;
+	bool rWasDown = false;
+
+	// Text and panels drawn on top of the game (timer, countdown and results)
+	Hud hud;
 
 	// F1 shows the corners of the spawn field as pink posts, to check where targets will appear
 	bool showSpawnField = false;
