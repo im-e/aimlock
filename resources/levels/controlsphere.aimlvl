@@ -9,11 +9,17 @@
 	"playerSpawn": "0 1.7 -11",
 	"playerYaw": "0",
 
+	"targetCount": "1",
+	"targetSize": "0.25",
+	"spawnAngle": "50",
+	"spawnDistance": "10 14",
+	"spawnHeight": "2 3.5",
+
 	"objects": [
 		{ "type": "mesh", "name": "Floor", "filename": "cube", "collider": "box",
 		  "position": "0 -0.1 0", "scale": "12 0.1 16",
-		  "texture": "resources/textures/tiles/Tiles107_1K-PNG_Color.png", "uvScale": "6 8",
-		  "colour": "0.55 0.55 0.58", "shininess": "64", "specular": "0.3" },
+		  "texture": "resources/textures/marble/Marble012_1K-PNG_Color.png", "uvScale": "6 8",
+		  "colour": "1 1 1", "shininess": "64", "specular": "0.3" },
 
 		{ "type": "mesh", "name": "North wall", "filename": "cube", "collider": "box",
 		  "position": "0 2.5 16.25", "scale": "12.5 2.5 0.25", "colour": "0.55 0.6 0.68", "specular": "0.05" },
@@ -22,27 +28,10 @@
 		{ "type": "mesh", "name": "East wall", "filename": "cube", "collider": "box",
 		  "position": "12.25 2.5 0", "scale": "0.25 2.5 16", "colour": "0.5 0.55 0.62", "specular": "0.05" },
 		{ "type": "mesh", "name": "West wall", "filename": "cube", "collider": "box",
-		  "position": "-12.25 2.5 0", "scale": "0.25 2.5 16", "colour": "0.5 0.55 0.62", "specular": "0.05" },
-
-		{ "type": "mesh", "name": "Crate 1", "filename": "cube", "collider": "box",
-		  "position": "-9.5 0.5 -3", "scale": "0.5 0.5 0.5", "colour": "0.55 0.38 0.2", "specular": "0.1" },
-		{ "type": "mesh", "name": "Crate 2", "filename": "cube", "collider": "box",
-		  "position": "-9.5 1.5 -3", "scale": "0.5 0.5 0.5", "rotation": "0 20 0", "colour": "0.6 0.42 0.22", "specular": "0.1" },
-		{ "type": "mesh", "name": "Crate 3", "filename": "cube", "collider": "box",
-		  "position": "-8.3 0.5 -3.2", "scale": "0.5 0.5 0.5", "colour": "0.5 0.35 0.18", "specular": "0.1" },
-		{ "type": "mesh", "name": "Crate 4", "filename": "cube", "collider": "box",
-		  "position": "9.5 0.75 4", "scale": "0.75 0.75 0.75", "colour": "0.55 0.38 0.2", "specular": "0.1" },
-		{ "type": "mesh", "name": "Crate 5", "filename": "cube", "collider": "box",
-		  "position": "8 0.5 12", "scale": "0.5 0.5 0.5", "colour": "0.6 0.42 0.22", "specular": "0.1" },
-		{ "type": "mesh", "name": "Crate 6", "filename": "cube", "collider": "box",
-		  "position": "-7 0.5 13", "scale": "0.5 0.5 0.5", "colour": "0.5 0.35 0.18", "specular": "0.1" }
+		  "position": "-12.25 2.5 0", "scale": "0.25 2.5 16", "colour": "0.5 0.55 0.62", "specular": "0.05" }
 	],
 
 	"colliders": [
 		{ "type": "collider", "name": "Ceiling", "position": "0 5.25 0", "scale": "12.5 0.25 16.5" }
-	],
-
-	"spawnZones": [
-		{ "type": "spawnzone", "name": "sphere_path", "position": "0 3 6", "size": "7 1.5 2.5" }
 	]
 }

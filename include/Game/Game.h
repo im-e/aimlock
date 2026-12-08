@@ -7,12 +7,12 @@
 #include "Graphics/ShaderManager.h"
 #include "Graphics/Texture.h"
 #include "Geometry/Cube.h"
-#include "Geometry/AnimatedModel.h"
-#include "Graphics/Animation.h"
+#include "Geometry/Sphere.h"
 #include "Maths/Matrix.h"
 #include "Game/GameObject.h"
 #include "Game/FPSCamera.h"
 #include "Game/Level.h"
+#include "Game/Targets.h"
 
 // Owns the window, the renderer and the scene, and runs the frame loop:
 // processMessages -> update(dt) -> render, until the player quits.
@@ -31,7 +31,7 @@ private:
 	void update(float dt);
 	void render();
 
-	// Switches to one of the loaded levels and puts the player at its spawn point
+	// Switches to one of the loaded levels, puts the player at its spawn point and spawns its targets
 	void startLevel(int index);
 
 	// Platform and renderer. Members are destroyed in reverse order, so these come first.
@@ -49,19 +49,19 @@ private:
 
 	// Meshes that game objects can use (loaded once, shared by many objects)
 	Cube cube;
-
-	// Animated T-Rex from the Animation lecture: the model holds the shared animation data,
-	// the instance holds this T-Rex's own playback time and bone matrices
-	AnimatedModel trex;
-	AnimationInstance trexInstance;
+	Sphere sphere;
 
 	// The arenas, all loaded at start up (loading uploads to the GPU, which can't happen in the middle of a frame).
 	// Keys 1, 2 and 3 switch between them.
 	std::vector<Level> levels;
 	int currentLevel = 0;
 
-	// F1 shows the spawn zones as coloured boxes, to check where targets will appear
-	bool showSpawnZones = false;
+	// The targets in the current level. Left click shoots.
+	TargetManager targets;
+	bool mouseWasDown = false;
+
+	// F1 shows the corners of the spawn field as pink posts, to check where targets will appear
+	bool showSpawnField = false;
 	bool f1WasDown = false;
 
 	bool running = true;

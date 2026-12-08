@@ -6,14 +6,22 @@
 	"sunColour": "1 0.85 0.65",
 	"ambientColour": "0.28 0.24 0.26",
 
-	"playerSpawn": "0 1.7 -10",
+	"playerSpawn": "0 1.7 -13",
 	"playerYaw": "0",
+
+	"targetCount": "7",
+	"targetCountMax": "8",
+	"targetSize": "0.28",
+	"targetHealth": "0.15",
+	"spawnAngle": "120",
+	"spawnDistance": "9 16",
+	"spawnHeight": "1 4",
 
 	"objects": [
 		{ "type": "mesh", "name": "Floor", "filename": "cube", "collider": "box",
 		  "position": "0 -0.1 0", "scale": "16 0.1 14",
-		  "texture": "resources/textures/tiles/Tiles107_1K-PNG_Color.png", "uvScale": "8 7",
-		  "colour": "0.6 0.55 0.5", "shininess": "64", "specular": "0.3" },
+		  "texture": "resources/textures/tiles/Tiles007_1K-JPG_Color.jpg", "uvScale": "8 7",
+		  "colour": "1 1 1", "shininess": "64", "specular": "0.3" },
 
 		{ "type": "mesh", "name": "North wall", "filename": "cube", "collider": "box",
 		  "position": "0 3 14.25", "scale": "16.5 3 0.25", "colour": "0.62 0.58 0.55", "specular": "0.05" },
@@ -24,30 +32,11 @@
 		{ "type": "mesh", "name": "West wall", "filename": "cube", "collider": "box",
 		  "position": "-16.25 3 0", "scale": "0.25 3 14", "colour": "0.57 0.53 0.5", "specular": "0.05" },
 
-		{ "type": "mesh", "name": "Cover crate left", "filename": "cube", "collider": "box",
-		  "position": "-5 0.5 0", "scale": "0.5 0.5 0.5", "colour": "0.55 0.38 0.2", "specular": "0.1" },
-		{ "type": "mesh", "name": "Cover crate left 2", "filename": "cube", "collider": "box",
-		  "position": "-4 0.5 0.2", "scale": "0.5 0.5 0.5", "rotation": "0 15 0", "colour": "0.6 0.42 0.22", "specular": "0.1" },
-		{ "type": "mesh", "name": "Cover crate right", "filename": "cube", "collider": "box",
-		  "position": "5 0.5 0", "scale": "0.5 0.5 0.5", "colour": "0.55 0.38 0.2", "specular": "0.1" },
-		{ "type": "mesh", "name": "Cover crate right 2", "filename": "cube", "collider": "box",
-		  "position": "5 1.5 0", "scale": "0.5 0.5 0.5", "rotation": "0 -25 0", "colour": "0.5 0.35 0.18", "specular": "0.1" },
-		{ "type": "mesh", "name": "Corner crate", "filename": "cube", "collider": "box",
-		  "position": "14 1 12", "scale": "1 1 1", "colour": "0.55 0.38 0.2", "specular": "0.1" },
-		{ "type": "mesh", "name": "Corner crate 2", "filename": "cube", "collider": "box",
-		  "position": "-14.5 0.5 12.5", "scale": "0.5 0.5 0.5", "colour": "0.6 0.42 0.22", "specular": "0.1" },
-
 		{ "type": "mesh", "name": "Tree", "filename": "resources/models/acacia_003.gem",
 		  "position": "-12 0 10", "scale": "0.01 0.01 0.01", "specular": "0" }
 	],
 
 	"colliders": [
 		{ "type": "collider", "name": "Ceiling", "position": "0 6.25 0", "scale": "16.5 0.25 14.5" }
-	],
-
-	"spawnZones": [
-		{ "type": "spawnzone", "name": "left", "position": "-8 2.5 6", "size": "3 1.5 2" },
-		{ "type": "spawnzone", "name": "centre", "position": "0 3 8", "size": "3 1.5 2" },
-		{ "type": "spawnzone", "name": "right", "position": "8 2.5 6", "size": "3 1.5 2" }
 	]
 }

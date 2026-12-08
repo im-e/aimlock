@@ -69,6 +69,9 @@
     <ClCompile Include="src\Game\Level.cpp">
       <Filter>src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Targets.cpp">
+      <Filter>src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="src\External\stb_image.cpp">
       <Filter>src\External</Filter>
     </ClCompile>
@@ -94,6 +97,15 @@
     </ClInclude>
     <ClInclude Include="include\Game\Level.h">
       <Filter>include\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Game\Targets.h">
+      <Filter>include\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Graphics\InstanceBuffer.h">
+      <Filter>include\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Maths\Collision.h">
+      <Filter>include\Maths</Filter>
     </ClInclude>
     <ClInclude Include="include\Graphics\Light.h">
       <Filter>include\Graphics</Filter>
@@ -170,6 +182,9 @@
       <Filter>resources\shaders</Filter>
     </FxCompile>
     <FxCompile Include="resources\shaders\LitTexturedPS.hlsl">
+      <Filter>resources\shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\LitInstancedVS.hlsl">
       <Filter>resources\shaders</Filter>
     </FxCompile>
     <FxCompile Include="resources\shaders\LitVS.hlsl">

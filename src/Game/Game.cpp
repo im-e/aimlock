@@ -10,12 +10,12 @@ void Game::init()
 
 	// Load the meshes once
 	cube.init(&core, &psos, &shaders);
-	trex.init(&core, &psos, &shaders, "resources/models/TRex.gem");
-	trexInstance.init(&trex.animation);
+	sphere.init(&core, &psos, &shaders, 16, 24, 1.0f); // Radius 1, targets scale it to their own size
+	targets.init(&core, &psos, &shaders, &sphere.mesh);
 
 	projection = Matrix::perspective(0.1f, 1000.0f, (float)WIDTH / (float)HEIGHT, 60.0f);
 
-	// Seed the random numbers used to pick points in spawn zones
+	// Seed the random numbers used to place and move targets
 	srand((unsigned int)time(nullptr));
 
 	// Load every arena now. One level per scenario.
@@ -86,18 +86,40 @@ void Game::update(float dt)
 		}
 	}
 
-	// F1 toggles the spawn zone boxes. Only toggle when the key goes down, not every frame it is held.
+	// F1 toggles the spawn field markers. Only toggle when the key goes down, not every frame it is held.
 	if (window.keys[VK_F1] && !f1WasDown)
 	{
-		showSpawnZones = !showSpawnZones;
+		showSpawnField = !showSpawnField;
 	}
 	f1WasDown = window.keys[VK_F1];
 
 	viewProjection = projection.mul(camera.getViewMatrix());
 
-	// Update bones for animation. Names are case sensitive: TRex.gem has
-	// attack, death, Idle, idle2, roar, Run and walk
-	trexInstance.update("Run", dt);
+	if (levels.size() == 0)
+	{
+		return;
+	}
+
+	targets.update(dt);
+
+	// The player aims from the middle of the screen
+	Ray aim(camera.position, camera.getForward());
+	bool mouseDown = window.mouseButtons[0];
+
+	if (targets.isClickingScenario())
+	{
+		// Clicking: one shot each time the button goes down, so holding it does not fire every frame
+		if (mouseDown && !mouseWasDown)
+		{
+			targets.shoot(aim);
+		}
+	}
+	else
+	{
+		// Tracking: hold the button and keep the crosshair on a target
+		targets.track(aim, mouseDown, dt);
+	}
+	mouseWasDown = mouseDown;
 }
 
 void Game::render()
@@ -116,22 +138,37 @@ void Game::render()
 	}
 
 	// Debug view of the spawn zones: a pink box filling each zone
-	if (showSpawnZones)
+	if (showSpawnField)
 	{
-		for (int i = 0; i < level.spawnZones.size(); i++)
+		// A thin pink post at each corner of the spawn field (left/right edge, near/far distance)
+		float edgeAngles[2] = { -level.spawnAngle / 2.0f, level.spawnAngle / 2.0f };
+		float distances[2] = { level.spawnDistanceMin, level.spawnDistanceMax };
+		float postHeight = level.spawnHeightMax / 2.0f;
+		for (int a = 0; a < 2; a++)
 		{
-			GameObject box;
-			box.init("Spawn zone", &cube.mesh, "Lit");
-			box.position = level.spawnZones[i].centre;
-			box.scale = level.spawnZones[i].halfSize;
-			box.colour = Vec3(1.0f, 0.2f, 0.8f);
-			box.draw(&core, &psos, &shaders, &textures, viewProjection, level.sun, camera.position);
+			for (int d = 0; d < 2; d++)
+			{
+				GameObject post;
+				post.init("Spawn field post", &cube.mesh, "Lit");
+				post.position = level.getFieldPoint(edgeAngles[a], distances[d], postHeight);
+				post.scale = Vec3(0.05f, postHeight, 0.05f);
+				post.colour = Vec3(1.0f, 0.2f, 0.8f);
+				post.draw(&core, &psos, &shaders, &textures, viewProjection, level.sun, camera.position);
+			}
 		}
 	}
 
-	// Upload bones and draw. The model is in centimetres so scale it down, then place it in front of the camera.
-	Matrix w = Matrix::translation(Vec3(0.0f, 0.0f, 10.0f)) * Matrix::scaling(Vec3(0.01f, 0.01f, 0.01f));
-	trex.draw(&core, &psos, &shaders, &trexInstance, viewProjection, w, level.sun, camera.position);
+	// All the targets in one instanced draw call
+	targets.draw(&core, &psos, &shaders, viewProjection, level.sun, camera.position);
+
+	// Crosshair: a tiny cube just in front of the camera, so the player can see where shots go
+	GameObject crosshair;
+	crosshair.init("Crosshair", &cube.mesh, "Lit");
+	crosshair.position = camera.position + camera.getForward() * 0.5f;
+	crosshair.scale = Vec3(0.0015f, 0.0015f, 0.0015f);
+	crosshair.colour = Vec3(0.8f, 4.0f, 1.2f); // Over 1 so it stays bright green even on its shaded side
+	crosshair.specularStrength = 0.0f;
+	crosshair.draw(&core, &psos, &shaders, &textures, viewProjection, level.sun, camera.position);
 }
 
 void Game::startLevel(int index)
@@ -146,4 +183,7 @@ void Game::startLevel(int index)
 	camera.position = levels[index].playerSpawn;
 	camera.yaw = levels[index].playerYaw * (float)M_PI / 180.0f;
 	camera.pitch = 0.0f;
+
+	// New set of targets and a fresh score
+	targets.reset(levels[index]);
 }

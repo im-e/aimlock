@@ -51,30 +51,73 @@ static bool fileExists(std::string filename)
 	return file.is_open();
 }
 
-// A random number between -1 and 1
-static float randomMinusOneToOne()
+// Reads "min max" into two floats. Leaves them alone if the property is missing.
+static void readMinMax(GEMLoader::GEMProperty property, float& min, float& max)
 {
-	return ((float)rand() / (float)RAND_MAX) * 2.0f - 1.0f;
+	if (property.value == "")
+	{
+		return;
+	}
+	std::stringstream ss(property.value);
+	float a = 0.0f;
+	float b = 0.0f;
+	ss >> a >> b;
+	if (ss.fail())
+	{
+		OutputDebugStringA(("Level: could not read \"" + property.name + "\" as 2 numbers\n").c_str());
+		return;
+	}
+	min = a;
+	max = b;
+}
+
+// A random number between min and max
+static float randomRange(float min, float max)
+{
+	return min + ((float)rand() / (float)RAND_MAX) * (max - min);
 }
 
 // ---------------------------------------------------------------
-// BoxCollider and SpawnZone
+// Spawn field
 // ---------------------------------------------------------------
 
-bool BoxCollider::contains(Vec3 point)
+Vec3 Level::getFieldPoint(float angle, float distance, float height)
 {
-	return point.x >= min.x && point.x <= max.x &&
-		point.y >= min.y && point.y <= max.y &&
-		point.z >= min.z && point.z <= max.z;
-}
-
-Vec3 SpawnZone::randomPoint()
-{
+	// Add the angle to the way the player faces. Forward is +Z when yaw is 0, the same as FPSCamera.
+	float radians = (playerYaw + angle) * (float)M_PI / 180.0f;
 	Vec3 point;
-	point.x = centre.x + randomMinusOneToOne() * halfSize.x;
-	point.y = centre.y + randomMinusOneToOne() * halfSize.y;
-	point.z = centre.z + randomMinusOneToOne() * halfSize.z;
+	point.x = playerSpawn.x + sinf(radians) * distance;
+	point.y = height;
+	point.z = playerSpawn.z + cosf(radians) * distance;
 	return point;
+}
+
+Vec3 Level::randomFieldPoint()
+{
+	float angle = randomRange(-spawnAngle / 2.0f, spawnAngle / 2.0f);
+	float distance = randomRange(spawnDistanceMin, spawnDistanceMax);
+	float height = randomRange(spawnHeightMin, spawnHeightMax);
+	return getFieldPoint(angle, distance, height);
+}
+
+void Level::getFieldAngleAndDistance(Vec3 point, float& angle, float& distance)
+{
+	float dx = point.x - playerSpawn.x;
+	float dz = point.z - playerSpawn.z;
+	distance = sqrtf(dx * dx + dz * dz);
+
+	// atan2 gives the angle from +Z, then take away the way the player faces
+	angle = atan2f(dx, dz) * 180.0f / (float)M_PI - playerYaw;
+
+	// Keep the angle between -180 and 180
+	if (angle > 180.0f)
+	{
+		angle -= 360.0f;
+	}
+	if (angle < -180.0f)
+	{
+		angle += 360.0f;
+	}
 }
 
 // ---------------------------------------------------------------
@@ -112,6 +155,13 @@ bool Level::load(Core* core, PSOManager* psos, ShaderManager* shaders, TextureMa
 	sun.ambient = readVec3(scene.findProperty("ambientColour"), sun.ambient);
 	playerSpawn = readVec3(scene.findProperty("playerSpawn"), playerSpawn);
 	playerYaw = readFloat(scene.findProperty("playerYaw"), playerYaw);
+	targetCount = (int)readFloat(scene.findProperty("targetCount"), (float)targetCount);
+	targetCountMax = (int)readFloat(scene.findProperty("targetCountMax"), (float)targetCount);
+	targetSize = readFloat(scene.findProperty("targetSize"), targetSize);
+	targetHealth = readFloat(scene.findProperty("targetHealth"), targetHealth);
+	spawnAngle = readFloat(scene.findProperty("spawnAngle"), spawnAngle);
+	readMinMax(scene.findProperty("spawnDistance"), spawnDistanceMin, spawnDistanceMax);
+	readMinMax(scene.findProperty("spawnHeight"), spawnHeightMin, spawnHeightMax);
 
 	// Instances
 	for (int i = 0; i < scene.instances.size(); i++)
@@ -127,10 +177,6 @@ bool Level::load(Core* core, PSOManager* psos, ShaderManager* shaders, TextureMa
 		{
 			addCollider(instance);
 		}
-		else if (type == "spawnzone")
-		{
-			addSpawnZone(instance);
-		}
 		else
 		{
 			OutputDebugStringA(("Level: unknown instance type \"" + type + "\"\n").c_str());
@@ -139,8 +185,7 @@ bool Level::load(Core* core, PSOManager* psos, ShaderManager* shaders, TextureMa
 
 	std::string summary = "Level: loaded " + name + " (" + scenario + ") with " +
 		std::to_string(objects.size()) + " objects, " +
-		std::to_string(colliders.size()) + " colliders, " +
-		std::to_string(spawnZones.size()) + " spawn zones\n";
+		std::to_string(colliders.size()) + " colliders\n";
 	OutputDebugStringA(summary.c_str());
 	return true;
 }
@@ -216,8 +261,7 @@ void Level::addMesh(Core* core, TextureManager* textures, Mesh* cubeMesh, GEMLoa
 	{
 		BoxCollider collider;
 		collider.name = object.name;
-		collider.min = object.position - object.scale;
-		collider.max = object.position + object.scale;
+		collider.box = AABB::fromCentre(object.position, object.scale);
 		colliders.push_back(collider);
 	}
 }
@@ -229,30 +273,8 @@ void Level::addCollider(GEMLoader::GEMInstance& instance)
 
 	BoxCollider collider;
 	collider.name = readString(instance.material.find("name"), "Collider");
-	collider.min = position - halfSize;
-	collider.max = position + halfSize;
+	collider.box = AABB::fromCentre(position, halfSize);
 	colliders.push_back(collider);
-}
-
-void Level::addSpawnZone(GEMLoader::GEMInstance& instance)
-{
-	SpawnZone zone;
-	zone.name = readString(instance.material.find("name"), "Zone");
-	zone.centre = readVec3(instance.material.find("position"), Vec3(0.0f, 0.0f, 0.0f));
-	zone.halfSize = readVec3(instance.material.find("size"), Vec3(1.0f, 1.0f, 1.0f));
-	spawnZones.push_back(zone);
-}
-
-SpawnZone* Level::findSpawnZone(std::string zoneName)
-{
-	for (int i = 0; i < spawnZones.size(); i++)
-	{
-		if (spawnZones[i].name == zoneName)
-		{
-			return &spawnZones[i];
-		}
-	}
-	return nullptr;
 }
 
 LoadedModel* Level::loadModel(Core* core, TextureManager* textures, std::string filename)
