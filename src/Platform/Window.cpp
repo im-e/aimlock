@@ -28,6 +28,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		window->keys[(unsigned int)wParam] = false;
 		return 0;
 	}
+	case WM_CHAR:
+	{
+		// A letter was typed (TranslateMessage makes these from the key presses)
+		window->typedCharacters += (char)wParam;
+		return 0;
+	}
 	case WM_LBUTTONDOWN:
 	{
 		window->updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
@@ -126,11 +132,29 @@ void Window::processMessages()
 
 void Window::lockMouse()
 {
-	ShowCursor(FALSE);
+	// ShowCursor keeps a count of how many times it was called, so only call it when the cursor is actually changing
+	if (!mouseLocked)
+	{
+		ShowCursor(FALSE);
+		mouseLocked = true;
+	}
 
 	RECT rect;
 	GetWindowRect(hwnd, &rect);
 	SetCursorPos((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+}
+
+void Window::unlockMouse()
+{
+	if (mouseLocked)
+	{
+		ShowCursor(TRUE);
+		mouseLocked = false;
+	}
+
+	// Throw away any mouse movement saved up so far, so the camera doesn't jump when the game starts again
+	rawMouseX = 0;
+	rawMouseY = 0;
 }
 
 void Window::getMouseDelta(int& deltaX, int& deltaY)

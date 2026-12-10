@@ -45,9 +45,11 @@ public:
 	void create(Core* core, std::string faceName, int size);
 };
 
-// Draws text on top of the game (for the timer, countdown and results), white with a black outline.
+// Draws text on top of the game (for the timer, countdown, results and menus), white with a black outline,
+// and flat coloured panels (rectangles) to go behind it.
 //
-// Each frame: call addText as many times as needed, then draw() once.
+// Each frame: call addText and addPanel as many times as needed, then draw() once.
+// All the panels are drawn first, so text always goes on top of them.
 class Hud
 {
 public:
@@ -65,12 +67,20 @@ public:
 	// How wide some text will be, in pixels
 	float getTextWidth(std::string text, float size);
 
+	// A filled rectangle with its top left corner at (x, y) pixels.
+	// The colour is red, green, blue and alpha (how solid it is), each from 0 to 1.
+	void addPanel(float x, float y, float panelWidth, float panelHeight, float r, float g, float b, float a);
+
 	// Draws all the text, then empties the lists ready for the next frame
 	void draw(Core* core, PSOManager* psos, ShaderManager* shaders);
 
 private:
 	Mesh quad;
 	std::vector<FontAtlas*> fonts;
+
+	// The panels to draw this frame. All drawn in one instanced draw call, each with its own colour.
+	InstanceBuffer panelBuffer;
+	std::vector<Matrix> panels;
 	int width = 1920;
 	int height = 1080;
 

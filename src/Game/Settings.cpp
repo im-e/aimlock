@@ -80,6 +80,38 @@ bool Settings::load(std::string filename)
 	return true;
 }
 
+bool Settings::save(std::string filename)
+{
+	std::ofstream file(filename);
+	if (!file.is_open())
+	{
+		OutputDebugStringA(("Could not save the settings file: " + filename + "\n").c_str());
+		return false;
+	}
+
+	// The same layout as the file that comes with the game, so it is still easy to edit by hand
+	file << "# aimlock settings\n";
+	file << "# Change these in the Settings menu, or here and press F5 in game to reload them.\n\n";
+	file << "# Mouse sensitivity: centimetres of mouse movement for one full 360 degree turn\n";
+	file << "cm360 " << cm360 << "\n\n";
+	file << "# Your mouse's DPI, from its own software. Needed for cm360 to be right.\n";
+	file << "dpi " << dpi << "\n\n";
+	file << "# Horizontal field of view in degrees (103 is a common choice)\n";
+	file << "hfov " << horizontalFov << "\n\n";
+	file << "# VSync: on or off. Off shows each frame as soon as it is ready (less input lag, may tear)\n";
+	if (vsync)
+	{
+		file << "vsync on\n\n";
+	}
+	else
+	{
+		file << "vsync off\n\n";
+	}
+	file << "# Crosshair image, any PNG from resources/crosshairs\n";
+	file << "crosshair " << crosshair << "\n";
+	return true;
+}
+
 float Settings::getRadiansPerCount()
 {
 	// One full turn needs this many counts: cm360 is in centimetres, DPI is counts per inch, and 1 inch = 2.54 cm

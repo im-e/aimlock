@@ -170,6 +170,9 @@
     <ClCompile Include="src\Game\Crosshair.cpp" />
     <ClCompile Include="src\Game\Skybox.cpp" />
     <ClCompile Include="src\Game\Hud.cpp" />
+    <ClCompile Include="src\Game\Leaderboard.cpp" />
+    <ClCompile Include="src\Game\ResultsBoard.cpp" />
+    <ClCompile Include="src\Game\Menu.cpp" />
     <ClCompile Include="src\Platform\Window.cpp" />
     <ClCompile Include="src\main.cpp" />
   </ItemGroup>
@@ -185,6 +188,9 @@
     <ClInclude Include="include\Game\Crosshair.h" />
     <ClInclude Include="include\Game\Skybox.h" />
     <ClInclude Include="include\Game\Hud.h" />
+    <ClInclude Include="include\Game\Leaderboard.h" />
+    <ClInclude Include="include\Game\ResultsBoard.h" />
+    <ClInclude Include="include\Game\Menu.h" />
     <ClInclude Include="include\Graphics\InstanceBuffer.h" />
     <ClInclude Include="include\Maths\Collision.h" />
     <ClInclude Include="include\Platform\Window.h" />
@@ -236,6 +242,12 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </FxCompile>
     <FxCompile Include="resources\shaders\HudVS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="resources\shaders\HudPanelPS.hlsl">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>

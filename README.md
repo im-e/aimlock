@@ -40,6 +40,10 @@ resources/
   textures/    Surface textures
 ```
 
+## Menu
+
+The game opens on the main menu: **Play** lists every scenario found in `resources/levels`, **Settings** changes the settings below (saved straight to `settings.txt`), and **Quit** closes the game. In a scenario, Esc goes back to the menu.
+
 ## Settings
 
 `settings.txt` in the project folder holds the player's settings, one `name value` per line:

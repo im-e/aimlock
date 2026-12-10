@@ -1,0 +1,7 @@
+# aimlock online leaderboards (dreamlo.com)
+# One line per scenario: the scenario name, then that board's private code, then its public code.
+# Make a free board for each scenario at https://dreamlo.com (no account needed) and paste its two codes here.
+# Leave a line as PRIVATE_CODE PUBLIC_CODE to keep that scenario offline.
+Controlsphere   iw1UEmNG3kmGXYFGi3IV3g0NcrV4JoSUCXf38gHwbbZA 6b1a96a28f40bb1640a9d361
+VoxTargetSwitch a_lM7dKX4EOW1uEsa_vJnwQCvvhwvx3UmZBqNVJsXR0Q 6b1a98198f40bb1640a9d53d
+Bounce180       XGsYVvWLXkWqCx2RpTh7wgx_QaNQqqM0WNgCVa14iSbQ 6b1a98578f40bb1640a9d598

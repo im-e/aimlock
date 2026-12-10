@@ -17,6 +17,7 @@ struct PS_INPUT
 {
 	float4 Pos : SV_POSITION;
 	float2 TexCoords : TEXCOORD;
+	float4 Colour : COLOUR; // Only used by panels, but must match the vertex shader's output
 };
 
 float4 PS(PS_INPUT input) : SV_Target0

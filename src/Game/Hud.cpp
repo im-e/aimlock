@@ -147,6 +147,12 @@ void Hud::init(Core* core, PSOManager* psos, ShaderManager* shaders, int screenW
 	shaders->load(core, "HudText", "resources/shaders/HudVS.hlsl", "resources/shaders/HudTextPS.hlsl");
 	psos->createPSO(core, "HudText", shaders->find("HudText")->vertexShader,
 		shaders->find("HudText")->pixelShader, InstanceBuffer::getLayout(), true, false);
+
+	// Panels use the same square and vertex shader, with a pixel shader that just fills them with their colour
+	panelBuffer.init(core, MAX_SQUARES);
+	shaders->load(core, "HudPanel", "resources/shaders/HudVS.hlsl", "resources/shaders/HudPanelPS.hlsl");
+	psos->createPSO(core, "HudPanel", shaders->find("HudPanel")->vertexShader,
+		shaders->find("HudPanel")->pixelShader, InstanceBuffer::getLayout(), true, false);
 }
 
 Matrix Hud::makeSquare(float x, float y, float squareWidth, float squareHeight)
@@ -230,8 +236,31 @@ void Hud::addTextCentred(std::string text, float centreX, float y, float size)
 	addText(text, centreX - textWidth / 2.0f, y, size);
 }
 
+void Hud::addPanel(float x, float y, float panelWidth, float panelHeight, float r, float g, float b, float a)
+{
+	Matrix matrix = makeSquare(x, y, panelWidth, panelHeight);
+
+	// Like the letters, the spare third row of the matrix carries extra information to the shader.
+	// For a panel it is the colour.
+	matrix.m[8] = r;
+	matrix.m[9] = g;
+	matrix.m[10] = b;
+	matrix.m[11] = a;
+	panels.push_back(matrix);
+}
+
 void Hud::draw(Core* core, PSOManager* psos, ShaderManager* shaders)
 {
+	// Panels first, so the text is drawn on top of them
+	if (panels.size() > 0)
+	{
+		panelBuffer.update(core, panels);
+		shaders->apply(core, "HudPanel");
+		psos->bind(core, "HudPanel");
+		panelBuffer.draw(core, &quad);
+		panels.clear();
+	}
+
 	// White text with a black outline. One draw call for each font size, because each has its own texture.
 	float textColour[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 	for (int i = 0; i < fonts.size(); i++)

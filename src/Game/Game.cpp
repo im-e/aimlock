@@ -4,6 +4,8 @@
 #include <ctime>
 #include <cmath>
 #include <string>
+#include <filesystem>
+#include <algorithm>
 
 // Writes a number with one decimal place, e.g. 87.5
 static std::string oneDecimal(float value)
@@ -46,19 +48,33 @@ void Game::init()
 	// Timer and results text
 	hud.init(&core, &psos, &shaders, WIDTH, HEIGHT, "resources/fonts/static/SpaceGrotesk-Bold.ttf", "Space Grotesk");
 
+	// The online leaderboard codes for each scenario
+	resultsBoard.init("leaderboard.txt");
+
 	// The sky, a panorama image wrapped around the camera
 	skybox.init(&core, &psos, &shaders, &textures, &sphere.mesh, "resources/skybox/sky_06_2k.png");
 
 	// Seed the random numbers used to place and move targets
 	srand((unsigned int)time(nullptr));
 
+	// Find every arena in the levels folder, so a new scenario only needs a new .aimlvl file.
+	// Sorted by file name so they are always in the same order.
+	std::vector<std::string> levelFiles;
+	std::string levelFolder = "resources/levels";
+	if (std::filesystem::exists(levelFolder))
+	{
+		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(levelFolder))
+		{
+			if (entry.path().extension() == ".aimlvl")
+			{
+				levelFiles.push_back(levelFolder + "/" + entry.path().filename().string());
+			}
+		}
+	}
+	std::sort(levelFiles.begin(), levelFiles.end());
+
 	// Load every arena now. One level per scenario.
-	std::string levelFiles[3] = {
-		"resources/levels/controlsphere.aimlvl",
-		"resources/levels/voxtargetswitch.aimlvl",
-		"resources/levels/bounce180.aimlvl"
-	};
-	for (int i = 0; i < 3; i++)
+	for (int i = 0; i < levelFiles.size(); i++)
 	{
 		Level level;
 		if (level.load(&core, &psos, &shaders, &textures, &cube.mesh, levelFiles[i]))
@@ -66,10 +82,33 @@ void Game::init()
 			levels.push_back(level);
 		}
 	}
+
+	// The menu lists every loaded scenario, with what kind of aiming it trains
+	menu.init(WIDTH, HEIGHT);
+	for (int i = 0; i < levels.size(); i++)
+	{
+		MenuScenario scenario;
+		scenario.name = levels[i].scenario;
+		if (levels[i].scenario == "Bounce180")
+		{
+			scenario.description = "Clicking";
+		}
+		else if (levels[i].scenario == "Controlsphere")
+		{
+			scenario.description = "Tracking";
+		}
+		else if (levels[i].scenario == "VoxTargetSwitch")
+		{
+			scenario.description = "Target switching";
+		}
+		menu.scenarios.push_back(scenario);
+	}
+
+	// The first arena is shown behind the menu
 	startLevel(0);
 
-	// Hide the cursor and put it in the middle of the screen so mouse look starts cleanly
-	window.lockMouse();
+	// Start in the main menu, with the cursor showing
+	openMenu();
 
 	timer.dt(); // Discard the time spent loading so the first frame's dt is small
 }
@@ -78,6 +117,15 @@ void Game::run()
 {
 	while (running)
 	{
+		// A new crosshair was picked in the settings menu. Wait for the GPU to finish the last frames,
+		// then load it here, between frames, because loading uploads the image to the GPU.
+		if (crosshairNeedsLoading)
+		{
+			core.flushGraphicsQueue();
+			crosshair.init(&core, &psos, &shaders, &textures, settings.crosshair, WIDTH, HEIGHT);
+			crosshairNeedsLoading = false;
+		}
+
 		core.beginFrame();
 		window.processMessages();
 
@@ -99,18 +147,6 @@ void Game::shutdown()
 
 void Game::update(float dt)
 {
-	if (window.keys[VK_ESCAPE])
-	{
-		running = false;
-		return;
-	}
-
-	// Mouse look
-	int mouseDeltaX = 0;
-	int mouseDeltaY = 0;
-	window.getMouseDelta(mouseDeltaX, mouseDeltaY);
-	camera.update(mouseDeltaX, mouseDeltaY);
-
 	// F5 reloads settings.txt, so sensitivity and FOV can be tweaked without restarting
 	if (window.keys[VK_F5] && !f5WasDown)
 	{
@@ -118,10 +154,100 @@ void Game::update(float dt)
 	}
 	f5WasDown = window.keys[VK_F5];
 
+	if (inMenu)
+	{
+		updateMenu(dt);
+	}
+	else
+	{
+		updatePlaying(dt);
+	}
+
+	// Letters typed this frame have been used (or aren't wanted), so start again for the next frame
+	window.typedCharacters.clear();
+}
+
+void Game::updateMenu(float dt)
+{
+	// Escape and clicks only count on the frame the key or button goes down, not every frame it is held
+	bool escapePressed = window.keys[VK_ESCAPE] && !escapeWasDown;
+	escapeWasDown = window.keys[VK_ESCAPE];
+	bool mouseDown = window.mouseButtons[0];
+	bool clicked = mouseDown && !mouseWasDown;
+	mouseWasDown = mouseDown;
+
+	// The window covers the whole screen and the picture is stretched to fit it,
+	// so turn the cursor's screen pixels into render pixels (the 1920 x 1080 the menu is laid out in)
+	float mouseX = window.mousex * (float)WIDTH / (float)window.width;
+	float mouseY = window.mousey * (float)HEIGHT / (float)window.height;
+
+	// Slowly turn the camera round the arena behind the menu
+	camera.yaw += 0.05f * dt;
+	viewProjection = projection.mul(camera.getViewMatrix());
+
+	MenuAction action = menu.update(hud, settings, mouseX, mouseY, clicked, escapePressed);
+
+	if (action == MENU_ACTION_PLAY)
+	{
+		// Start the scenario: hide the cursor for mouse look, and start a fresh round
+		inMenu = false;
+		window.lockMouse();
+		startLevel(menu.chosenScenario);
+	}
+	else if (action == MENU_ACTION_QUIT)
+	{
+		running = false;
+	}
+	else if (action == MENU_ACTION_SETTINGS_CHANGED)
+	{
+		applySettings();
+		settings.save("settings.txt");
+	}
+	else if (action == MENU_ACTION_CROSSHAIR_CHANGED)
+	{
+		crosshairNeedsLoading = true;
+		settings.save("settings.txt");
+	}
+}
+
+void Game::openMenu()
+{
+	inMenu = true;
+	menu.screen = MENU_TITLE;
+
+	// Leaving the results screen for the menu skips uploading the score
+	resultsBoard.stopTyping();
+	window.unlockMouse();
+
+	// Look straight ahead while the camera turns round behind the menu
+	camera.pitch = 0.0f;
+}
+
+void Game::updatePlaying(float dt)
+{
+	// Escape goes back to the main menu
+	if (window.keys[VK_ESCAPE] && !escapeWasDown)
+	{
+		escapeWasDown = true;
+		openMenu();
+		return;
+	}
+	escapeWasDown = window.keys[VK_ESCAPE];
+
+	// Mouse look
+	int mouseDeltaX = 0;
+	int mouseDeltaY = 0;
+	window.getMouseDelta(mouseDeltaX, mouseDeltaY);
+	camera.update(mouseDeltaX, mouseDeltaY);
+
+	// While the player types their name for the leaderboard, letters and numbers are part of the name,
+	// so the R and number key shortcuts are turned off
+	bool typingName = resultsBoard.isTyping();
+
 	// Number keys switch arena
 	for (int i = 0; i < levels.size() && i < 9; i++)
 	{
-		if (window.keys['1' + i] && currentLevel != i)
+		if (window.keys['1' + i] && currentLevel != i && !typingName)
 		{
 			startLevel(i);
 		}
@@ -142,7 +268,7 @@ void Game::update(float dt)
 	}
 
 	// R restarts the round in the same arena
-	if (window.keys['R'] && !rWasDown)
+	if (window.keys['R'] && !rWasDown && !typingName)
 	{
 		startLevel(currentLevel);
 	}
@@ -152,9 +278,11 @@ void Game::update(float dt)
 	Ray aim(camera.position, camera.getForward());
 	bool mouseDown = window.mouseButtons[0];
 
-	// Round over: the targets stay still and nothing can be shot until the player restarts
+	// Round over: the targets stay still and nothing can be shot until the player restarts.
+	// The player can type their name and press Enter to upload the score.
 	if (roundOver)
 	{
+		resultsBoard.update(window.typedCharacters);
 		mouseWasDown = mouseDown;
 		return;
 	}
@@ -208,6 +336,9 @@ void Game::update(float dt)
 				std::to_string(targets.kills) + " kills)";
 		}
 		OutputDebugStringA((results + "\n").c_str());
+
+		// Get the online top 10 and ask for the player's name
+		resultsBoard.roundFinished(targets.getScenarioName(), targets.getScore(), targets.getAccuracy());
 	}
 }
 
@@ -217,7 +348,12 @@ void Game::render()
 
 	if (levels.size() == 0)
 	{
-		return; // No level loaded, nothing to draw
+		// No level loaded, so there is no arena to draw. Still draw the menu so the player can quit.
+		if (inMenu)
+		{
+			hud.draw(&core, &psos, &shaders);
+		}
+		return;
 	}
 	Level& level = levels[currentLevel];
 
@@ -227,6 +363,13 @@ void Game::render()
 	for (int i = 0; i < level.objects.size(); i++)
 	{
 		level.objects[i].draw(&core, &psos, &shaders, &textures, viewProjection, level.sun, camera.position);
+	}
+
+	// In the menu only the arena is drawn, with the menu on top (the menu added itself to the HUD in update)
+	if (inMenu)
+	{
+		hud.draw(&core, &psos, &shaders);
+		return;
 	}
 
 	// Debug view of the spawn zones: a pink box filling each zone
@@ -311,7 +454,13 @@ void Game::addHudText()
 	}
 	hud.addTextCentred(details, centreX, top + 470.0f, 40.0f);
 
-	hud.addTextCentred("R to play again     1 2 3 to change scenario", centreX, top + 580.0f, 40.0f);
+	// Name box (or upload message) under the results, and the online top 10 on the right
+	resultsBoard.addText(hud, centreX, top + 540.0f, 1370.0f, 380.0f);
+
+	if (!resultsBoard.isTyping())
+	{
+		hud.addTextCentred("R to play again     Esc for menu", centreX, top + 640.0f, 40.0f);
+	}
 }
 
 void Game::startLevel(int index)
@@ -332,6 +481,7 @@ void Game::startLevel(int index)
 
 	// New set of targets and a fresh score
 	targets.reset(levels[index]);
+	resultsBoard.stopTyping();
 
 	// Fresh 60 second round, after a 3 second countdown
 	timeLeft = ROUND_LENGTH;
@@ -343,7 +493,11 @@ void Game::startLevel(int index)
 void Game::loadSettings()
 {
 	settings.load("settings.txt");
+	applySettings();
+}
 
+void Game::applySettings()
+{
 	// Sensitivity: how far to turn for each count the mouse sends
 	camera.sensitivity = settings.getRadiansPerCount();
 

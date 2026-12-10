@@ -28,6 +28,9 @@ public:
 	// Reads the settings file. Returns false if it could not be opened (the defaults are kept).
 	bool load(std::string filename);
 
+	// Writes the settings back to the file (used by the settings menu). Returns false if it could not be written.
+	bool save(std::string filename);
+
 	// Radians to turn for each count the mouse moves
 	float getRadiansPerCount();
 
