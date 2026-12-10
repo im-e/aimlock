@@ -75,3 +75,6 @@ desktop.ini
 # Module material (lecture slides, coursework brief): not ours to publish
 # ---------------------------------------------------------------
 lectures/
+/LEADERBOARDPRIVATE/bounce.txt
+/LEADERBOARDPRIVATE/controlsphere.txt
+/LEADERBOARDPRIVATE/vox.txt
