@@ -1,19 +1,8 @@
 // Pixel shader for lit meshes with a flat colour (no texture).
-// Lighting is Blinn-Phong with one directional light (the sun).
+// Lighting is Blinn-Phong with one directional light (the sun), with shadows and distance fog.
 
-// Light constant buffer. The C++ side fills it in by variable name,
-// so the names here must match the ones used in Light.h and GameObject.cpp.
-cbuffer lightBuffer
-{
-	float3 sunDirection;     // Direction the sunlight travels in (from the sun towards the ground)
-	float specularStrength;  // How strong the shiny highlight is (0 = matte)
-	float3 sunColour;
-	float shininess;         // Higher = smaller, sharper highlight
-	float3 ambientColour;    // Light that reaches everything, so shadowed sides are not black
-	float3 cameraPosition;
-	float3 objectColour;
-	float2 uvScale;          // Not used here, kept so both lit pixel shaders share one buffer layout
-};
+// The light buffer, shadow lookup and fog are shared with the other lit shaders
+#include "Lighting.hlsli"
 
 struct PS_INPUT
 {
@@ -40,6 +29,13 @@ float4 PS(PS_INPUT input) : SV_Target0
 		specular = pow(max(dot(N, H), 0.0), shininess) * specularStrength;
 	}
 
-	float3 colour = objectColour * (ambientColour + sunColour * diffuse) + sunColour * specular;
+	// Shadow mapping: the sun's light (diffuse and highlight) is blocked where something is between
+	// this pixel and the sun. Ambient light still gets in, so shadows are darker, not black.
+	float sunlight = getSunlight(input.WorldPos, input.Normal);
+
+	float3 colour = objectColour * (ambientColour + sunColour * diffuse * sunlight) + sunColour * specular * sunlight;
+
+	// Distance fog last, so it covers the lighting too
+	colour = applyFog(colour, input.WorldPos);
 	return float4(colour, 1.0);
 }

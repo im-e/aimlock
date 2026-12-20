@@ -4,18 +4,8 @@
 Texture2D tex : register(t0);
 SamplerState samplerLinear : register(s0);
 
-// Must match the buffer in LitPS.hlsl
-cbuffer lightBuffer
-{
-	float3 sunDirection;
-	float specularStrength;
-	float3 sunColour;
-	float shininess;
-	float3 ambientColour;
-	float3 cameraPosition;
-	float3 objectColour;
-	float2 uvScale;          // How many times the texture repeats across a face
-};
+// The light buffer, shadow lookup and fog are shared with the other lit shaders
+#include "Lighting.hlsli"
 
 struct PS_INPUT
 {
@@ -48,6 +38,9 @@ float4 PS(PS_INPUT input) : SV_Target0
 		specular = pow(max(dot(N, H), 0.0), shininess) * specularStrength;
 	}
 
-	float3 colour = albedo * (ambientColour + sunColour * diffuse) + sunColour * specular;
+	// Shadow mapping, then fog (see Lighting.hlsli)
+	float sunlight = getSunlight(input.WorldPos, input.Normal);
+	float3 colour = albedo * (ambientColour + sunColour * diffuse * sunlight) + sunColour * specular * sunlight;
+	colour = applyFog(colour, input.WorldPos);
 	return float4(colour, 1.0);
 }

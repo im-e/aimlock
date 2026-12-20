@@ -14,6 +14,18 @@ static std::string oneDecimal(float value)
 	return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10);
 }
 
+// Writes a number with two decimal places, e.g. 6.94
+static std::string twoDecimals(float value)
+{
+	int hundredths = (int)(value * 100.0f + 0.5f);
+	std::string afterPoint = std::to_string(hundredths % 100);
+	if (hundredths % 100 < 10)
+	{
+		afterPoint = "0" + afterPoint;
+	}
+	return std::to_string(hundredths / 100) + "." + afterPoint;
+}
+
 // Writes seconds as minutes:seconds, e.g. 0:45. Rounds up, so the clock shows 0:01 until it really ends.
 static std::string clockTime(float seconds)
 {
@@ -39,8 +51,15 @@ void Game::init()
 	sphere.init(&core, &psos, &shaders, 16, 24, 1.0f); // Radius 1, targets scale it to their own size
 	targets.init(&core, &psos, &shaders, &sphere.mesh);
 
-	// Sensitivity and field of view come from the settings file
+	// Hit sparks. The targets burst into them when destroyed.
+	particles.init(&core, &psos, &shaders);
+	targets.particles = &particles;
+
+	// Sensitivity, field of view and the shadow map size come from the settings file
 	loadSettings();
+
+	// The sun's shadow map, shadowMapSize x shadowMapSize texels (2048 unless settings.txt says otherwise)
+	shadowMap.init(&core, &psos, &shaders, settings.shadowMapSize);
 
 	// The crosshair image, drawn in the middle of the screen
 	crosshair.init(&core, &psos, &shaders, &textures, settings.crosshair, WIDTH, HEIGHT);
@@ -97,7 +116,7 @@ void Game::init()
 		{
 			scenario.description = "Tracking";
 		}
-		else if (levels[i].scenario == "VoxTargetSwitch")
+		else if (levels[i].scenario == "mimiTS")
 		{
 			scenario.description = "Target switching";
 		}
@@ -147,6 +166,32 @@ void Game::shutdown()
 
 void Game::update(float dt)
 {
+	// The grass keeps swaying behind the menu too
+	totalTime += dt;
+
+	// Sparks keep flying (and finish) even when the round ends or the menu opens
+	particles.update(dt);
+
+	// F2 shows or hides the FPS counter (in the menu and in game). Only toggle when the key goes down.
+	if (window.keys[VK_F2] && !f2WasDown)
+	{
+		showFps = !showFps;
+	}
+	f2WasDown = window.keys[VK_F2];
+	updateFpsCounter(dt);
+
+	// F3 turns the shadow pass on and off, F4 the grass, to measure how much each one costs
+	if (window.keys[VK_F3] && !f3WasDown)
+	{
+		shadowsOn = !shadowsOn;
+	}
+	f3WasDown = window.keys[VK_F3];
+	if (window.keys[VK_F4] && !f4WasDown)
+	{
+		grassOn = !grassOn;
+	}
+	f4WasDown = window.keys[VK_F4];
+
 	// F5 reloads settings.txt, so sensitivity and FOV can be tweaked without restarting
 	if (window.keys[VK_F5] && !f5WasDown)
 	{
@@ -351,23 +396,53 @@ void Game::render()
 		// No level loaded, so there is no arena to draw. Still draw the menu so the player can quit.
 		if (inMenu)
 		{
+			addFpsText();
 			hud.draw(&core, &psos, &shaders);
 		}
 		return;
 	}
 	Level& level = levels[currentLevel];
 
+	// SHADOW PASS: draw everything that casts a shadow into the shadow map, as the sun sees it.
+	// The lit shaders then use the sun's matrix (in level.sun) to look each pixel up in the map.
+	shadowMap.lookAtArena(level.sun.direction, level.shadowCentre, level.shadowSize);
+	level.sun.shadowViewProjection = shadowMap.viewProjection;
+	// begin() clears the map to "nothing in the way" and end() hands it to the lit shaders.
+	// With the shadow pass turned off (F3) nothing is drawn in between, so nothing is in shadow.
+	shadowMap.begin(&core);
+	if (shadowsOn)
+	{
+		for (int i = 0; i < level.objects.size(); i++)
+		{
+			level.objects[i].drawShadow(&core, &psos, &shaders, shadowMap.viewProjection);
+		}
+		if (!inMenu)
+		{
+			targets.drawShadow(&core, &psos, &shaders, shadowMap.viewProjection);
+		}
+	}
+	shadowMap.end(&core); // Back to drawing to the screen
+
 	// Sky first. It doesn't write to the depth buffer, so the level is drawn over it.
-	skybox.draw(&core, &psos, &shaders, &textures, viewProjection, camera.position);
+	// It fades into the fog colour at the horizon, so the edge of the fogged meadow can't be seen.
+	skybox.draw(&core, &psos, &shaders, &textures, viewProjection, camera.position, level.sun.fogColour);
 
 	for (int i = 0; i < level.objects.size(); i++)
 	{
 		level.objects[i].draw(&core, &psos, &shaders, &textures, viewProjection, level.sun, camera.position);
 	}
 
+	// Grass: thousands of alpha tested clumps in one instanced draw, bent by the wind in the vertex shader
+	// (F4 turns it off)
+	if (grassOn)
+	{
+		level.grass.draw(&core, &psos, &shaders, &textures, viewProjection, level.sun, camera.position, totalTime);
+	}
+
 	// In the menu only the arena is drawn, with the menu on top (the menu added itself to the HUD in update)
 	if (inMenu)
 	{
+		addFpsText();
 		hud.draw(&core, &psos, &shaders);
 		return;
 	}
@@ -396,12 +471,64 @@ void Game::render()
 	// All the targets in one instanced draw call
 	targets.draw(&core, &psos, &shaders, viewProjection, level.sun, camera.position);
 
+	// Hit sparks after everything solid, because they are blended over what is behind them
+	Matrix view = camera.getViewMatrix();
+	particles.draw(&core, &psos, &shaders, viewProjection, view);
+
 	// Crosshair last, so it is drawn on top of everything
 	crosshair.draw(&core, &psos, &shaders, &textures);
 
 	// Timer and results go over the top of everything
 	addHudText();
+	addFpsText();
 	hud.draw(&core, &psos, &shaders);
+}
+
+void Game::updateFpsCounter(float dt)
+{
+	framesCounted++;
+	timeCounted += dt;
+
+	// Once a second has gone by, work out the averages and start counting again.
+	// Averaging stops the numbers jumping about too fast to read.
+	if (timeCounted >= 1.0f)
+	{
+		averageFps = framesCounted / timeCounted;
+		averageMs = timeCounted * 1000.0f / framesCounted;
+		framesCounted = 0;
+		timeCounted = 0.0f;
+	}
+}
+
+void Game::addFpsText()
+{
+	if (!showFps)
+	{
+		return;
+	}
+
+	// A dark box in the top left corner, with e.g. "144 FPS  6.94 ms" on it
+	std::string text = std::to_string((int)(averageFps + 0.5f)) + " FPS  " + twoDecimals(averageMs) + " ms";
+	float textWidth = hud.getTextWidth(text, 40.0f);
+	hud.addPanel(16.0f, 16.0f, textWidth + 32.0f, 64.0f, 0.02f, 0.03f, 0.06f, 0.7f);
+	hud.addText(text, 32.0f, 22.0f, 40.0f);
+
+	// Underneath, anything turned off with F3 or F4, so it is clear which setup each reading was taken with
+	std::string turnedOff = "";
+	if (!shadowsOn)
+	{
+		turnedOff += "Shadows OFF  ";
+	}
+	if (!grassOn)
+	{
+		turnedOff += "Grass OFF  ";
+	}
+	if (turnedOff != "")
+	{
+		float offWidth = hud.getTextWidth(turnedOff, 40.0f);
+		hud.addPanel(16.0f, 88.0f, offWidth + 16.0f, 64.0f, 0.02f, 0.03f, 0.06f, 0.7f);
+		hud.addText(turnedOff, 32.0f, 94.0f, 40.0f);
+	}
 }
 
 void Game::addHudText()
@@ -441,7 +568,7 @@ void Game::addHudText()
 		// Clicking: accuracy is hits out of shots
 		details = std::to_string(targets.hits) + " kills from " + std::to_string(targets.shots) + " shots";
 	}
-	else if (targets.scenario == SCENARIO_VOXTARGETSWITCH)
+	else if (targets.scenario == SCENARIO_MIMITS)
 	{
 		// Switching: accuracy is time on target out of the time fire was held
 		details = std::to_string(targets.kills) + " kills, " + oneDecimal(targets.timeOnTarget) + "s on target of " +
@@ -481,6 +608,7 @@ void Game::startLevel(int index)
 
 	// New set of targets and a fresh score
 	targets.reset(levels[index]);
+	particles.clear();
 	resultsBoard.stopTyping();
 
 	// Fresh 60 second round, after a 3 second countdown

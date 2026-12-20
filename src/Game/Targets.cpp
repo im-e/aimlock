@@ -12,7 +12,7 @@ static const float TURN_MARGIN_DEGREES = 10.0f; // Bounce180: start turning this
 static const float CIRCLE_RADIUS = 1.2f;      // Controlsphere: size of the circle it moves round
 static const float CIRCLE_SPEED = 1.3f;       // Controlsphere: radians per second round the circle
 static const float GLIDE_SPEED = 0.9f;        // Controlsphere: metres per second the circle drifts
-static const float DRIFT_RANGE = 1.0f;        // VoxTargetSwitch: how far a target drifts from where it spawned
+static const float DRIFT_RANGE = 1.0f;        // mimiTS: how far a target drifts from where it spawned
 
 // A random number between min and max
 static float randomRange(float min, float max)
@@ -44,10 +44,11 @@ void TargetManager::init(Core* core, PSOManager* psos, ShaderManager* shaders, M
 	mesh = sphereMesh;
 	instances.init(core, MAX_TARGETS);
 
-	// Instanced vertex shader with the normal lit pixel shader
-	shaders->load(core, "LitInstanced", "resources/shaders/LitInstancedVS.hlsl", "resources/shaders/LitPS.hlsl");
-	psos->createPSO(core, "LitInstanced", shaders->find("LitInstanced")->vertexShader,
-		shaders->find("LitInstanced")->pixelShader, InstanceBuffer::getLayout());
+	// Instanced vertex shader with the target pixel shader, which makes targets glow and gives them
+	// a bright rim so they stand out against the busy outdoor arenas
+	shaders->load(core, "Target", "resources/shaders/LitInstancedVS.hlsl", "resources/shaders/TargetPS.hlsl");
+	psos->createPSO(core, "Target", shaders->find("Target")->vertexShader,
+		shaders->find("Target")->pixelShader, InstanceBuffer::getLayout());
 }
 
 void TargetManager::reset(Level& newLevel)
@@ -58,9 +59,9 @@ void TargetManager::reset(Level& newLevel)
 	{
 		scenario = SCENARIO_CONTROLSPHERE;
 	}
-	else if (level->scenario == "VoxTargetSwitch")
+	else if (level->scenario == "mimiTS")
 	{
-		scenario = SCENARIO_VOXTARGETSWITCH;
+		scenario = SCENARIO_MIMITS;
 	}
 	else
 	{
@@ -170,7 +171,7 @@ void TargetManager::spawnTarget()
 			target.circleDirection = -1.0f; // Go round the other way
 		}
 	}
-	else if (scenario == SCENARIO_VOXTARGETSWITCH)
+	else if (scenario == SCENARIO_MIMITS)
 	{
 		// Very slow sideways drift, left or right
 		float driftSpeed = randomRange(0.15f, 0.4f);
@@ -182,6 +183,14 @@ void TargetManager::spawnTarget()
 	}
 
 	targets.push_back(target);
+}
+
+void TargetManager::burstAt(Vec3 position)
+{
+	if (particles != nullptr)
+	{
+		particles->burst(position, colour);
+	}
 }
 
 // ---------------------------------------------------------------
@@ -471,7 +480,7 @@ int TargetManager::getScore()
 	{
 		return hits; // Every hit destroys a target, so hits are kills
 	}
-	if (scenario == SCENARIO_VOXTARGETSWITCH)
+	if (scenario == SCENARIO_MIMITS)
 	{
 		return kills;
 	}
@@ -485,9 +494,9 @@ std::string TargetManager::getScenarioName()
 	{
 		return "Controlsphere";
 	}
-	if (scenario == SCENARIO_VOXTARGETSWITCH)
+	if (scenario == SCENARIO_MIMITS)
 	{
-		return "VoxTargetSwitch";
+		return "mimiTS";
 	}
 	return "Bounce180";
 }
@@ -543,8 +552,9 @@ void TargetManager::shoot(Ray ray)
 		return;
 	}
 
-	// Hit: remove the target and spawn a new one somewhere else
+	// Hit: sparks where it was, then remove the target and spawn a new one somewhere else
 	hits++;
+	burstAt(targets[hitIndex].position);
 	targets.erase(targets.begin() + hitIndex);
 	spawnTarget();
 
@@ -566,13 +576,14 @@ void TargetManager::track(Ray ray, bool mouseHeld, float dt)
 		{
 			timeOnTarget += dt;
 
-			// VoxTargetSwitch targets lose health while they are tracked. Controlsphere can't be destroyed.
-			if (scenario == SCENARIO_VOXTARGETSWITCH)
+			// mimiTS targets lose health while they are tracked. Controlsphere can't be destroyed.
+			if (scenario == SCENARIO_MIMITS)
 			{
 				targets[hitIndex].health -= dt;
 				if (targets[hitIndex].health <= 0.0f)
 				{
 					kills++;
+					burstAt(targets[hitIndex].position);
 					targets.erase(targets.begin() + hitIndex);
 					spawnTarget();
 					OutputDebugStringA(("Kill! Kills " + std::to_string(kills) + "\n").c_str());
@@ -615,14 +626,36 @@ void TargetManager::draw(Core* core, PSOManager* psos, ShaderManager* shaders,
 	float shininess = 48.0f;
 	float specularStrength = 0.5f;
 	float uvScale[2] = { 1.0f, 1.0f };
-	shaders->updateConstantVS("LitInstanced", "staticMeshBuffer", "VP", &viewProjection);
-	sun.upload(shaders, "LitInstanced", cameraPosition);
-	shaders->updateConstantPS("LitInstanced", "lightBuffer", "objectColour", &colour);
-	shaders->updateConstantPS("LitInstanced", "lightBuffer", "uvScale", uvScale);
-	shaders->updateConstantPS("LitInstanced", "lightBuffer", "shininess", &shininess);
-	shaders->updateConstantPS("LitInstanced", "lightBuffer", "specularStrength", &specularStrength);
+	shaders->updateConstantVS("Target", "staticMeshBuffer", "VP", &viewProjection);
+	sun.upload(shaders, "Target", cameraPosition);
+	shaders->updateConstantPS("Target", "lightBuffer", "objectColour", &colour);
+	shaders->updateConstantPS("Target", "lightBuffer", "uvScale", uvScale);
+	shaders->updateConstantPS("Target", "lightBuffer", "shininess", &shininess);
+	shaders->updateConstantPS("Target", "lightBuffer", "specularStrength", &specularStrength);
 
-	shaders->apply(core, "LitInstanced");
-	psos->bind(core, "LitInstanced");
+	shaders->apply(core, "Target");
+	psos->bind(core, "Target");
+	instances.draw(core, mesh);
+}
+
+void TargetManager::drawShadow(Core* core, PSOManager* psos, ShaderManager* shaders, Matrix& sunViewProjection)
+{
+	if (targets.size() == 0)
+	{
+		return;
+	}
+
+	// Same instance data as draw(). The shadow pass comes first in the frame, and draw() writes the same
+	// matrices again later, which is fine because the targets don't move in between.
+	std::vector<Matrix> worldMatrices;
+	for (int i = 0; i < targets.size(); i++)
+	{
+		worldMatrices.push_back(targets[i].getWorldMatrix());
+	}
+	instances.update(core, worldMatrices);
+
+	shaders->updateConstantVS("ShadowInstanced", "shadowBuffer", "VP", &sunViewProjection);
+	shaders->apply(core, "ShadowInstanced");
+	psos->bind(core, "ShadowInstanced");
 	instances.draw(core, mesh);
 }

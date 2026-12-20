@@ -27,8 +27,9 @@ public:
 	// Turns the sky so the sun in the image is on the same side as the level's sun
 	void lineUpWithSun(DirectionalLight& sun);
 
+	// fogColour is the level's fog colour: the sky fades into it at the horizon (distance haze)
 	void draw(Core* core, PSOManager* psos, ShaderManager* shaders, TextureManager* textures,
-		Matrix& viewProjection, Vec3& cameraPosition);
+		Matrix& viewProjection, Vec3& cameraPosition, Vec3& fogColour);
 
 private:
 	Mesh* mesh = nullptr;

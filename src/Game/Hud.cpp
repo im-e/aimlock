@@ -44,7 +44,26 @@ void FontAtlas::create(Core* core, std::string faceName, int size)
 		int letterWidth = 0;
 		GetCharWidth32A(dc, FIRST_CHARACTER + i, FIRST_CHARACTER + i, &letterWidth);
 
-		int boxWidth = letterWidth + PADDING * 2;
+		// Some letters stick out past their width, e.g. the tail of a j goes back under the letter before it.
+		// At big sizes this is more than the padding, so it spilled into the next letter's box in the picture
+		// and showed up as a thin line under that letter. Make the box wide enough to hold the whole letter.
+		// A is the gap before the letter and C the gap after it. A negative gap means the letter sticks out.
+		ABC abc = {};
+		int overhangLeft = 0;
+		int overhangRight = 0;
+		if (GetCharABCWidthsA(dc, FIRST_CHARACTER + i, FIRST_CHARACTER + i, &abc))
+		{
+			if (abc.abcA < 0)
+			{
+				overhangLeft = -abc.abcA;
+			}
+			if (abc.abcC < 0)
+			{
+				overhangRight = -abc.abcC;
+			}
+		}
+
+		int boxWidth = letterWidth + overhangLeft + overhangRight + PADDING * 2;
 		int boxHeight = lineHeight + PADDING * 2;
 		if (x + boxWidth > ATLAS_WIDTH)
 		{
@@ -58,6 +77,7 @@ void FontAtlas::create(Core* core, std::string faceName, int size)
 		glyphs[i].boxWidth = boxWidth;
 		glyphs[i].boxHeight = boxHeight;
 		glyphs[i].advance = letterWidth;
+		glyphs[i].overhangLeft = overhangLeft;
 		x += boxWidth;
 	}
 	atlasWidth = ATLAS_WIDTH;
@@ -82,7 +102,8 @@ void FontAtlas::create(Core* core, std::string faceName, int size)
 	for (int i = 0; i < CHARACTER_COUNT; i++)
 	{
 		char letter = (char)(FIRST_CHARACTER + i);
-		TextOutA(dc, glyphs[i].x + PADDING, glyphs[i].y + PADDING, &letter, 1);
+		// Moved right by the overhang so the part that sticks out to the left is still inside the box
+		TextOutA(dc, glyphs[i].x + PADDING + glyphs[i].overhangLeft, glyphs[i].y + PADDING, &letter, 1);
 	}
 	GdiFlush(); // Make sure Windows has finished drawing before we read the pixels
 
@@ -96,6 +117,8 @@ void FontAtlas::create(Core* core, std::string faceName, int size)
 		texels[i * 4 + 2] = 255;
 		texels[i * 4 + 3] = pixels[i * 4]; // The letters are grey, so any one of the colours will do
 	}
+	// No mipmaps: the text shader finds the outline by reading neighbouring texels of the full size picture
+	texture.useMipmaps = false;
 	texture.init(core, atlasWidth, atlasHeight, 4, texels);
 	delete[] texels;
 
@@ -198,8 +221,11 @@ void Hud::addText(std::string text, float x, float y, float size)
 		}
 		GlyphInfo& glyph = font->glyphs[index];
 
-		// The letter's box, moved up and left by the padding because the letter was drawn PADDING pixels into its box
-		Matrix matrix = makeSquare(penX - PADDING * scale, penY - PADDING * scale, glyph.boxWidth * scale, glyph.boxHeight * scale);
+		// The letter's box, moved up and left by the padding (and left by any overhang) because that is how far
+		// into its box the letter was drawn
+		float boxX = penX - (PADDING + glyph.overhangLeft) * scale;
+		float boxY = penY - PADDING * scale;
+		Matrix matrix = makeSquare(boxX, boxY, glyph.boxWidth * scale, glyph.boxHeight * scale);
 
 		// The HUD only needs x and y, so the third row of the matrix is spare. Use it to tell the
 		// shader which part of the font picture to show: (left, top, width, height), from 0 to 1.

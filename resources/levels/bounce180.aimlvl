@@ -1,10 +1,10 @@
 {
-	"name": "Bounce180 Arena",
+	"name": "Bounce180 Field",
 	"scenario": "Bounce180",
 
 	"sunDirection": "-0.5 -1 -0.3",
-	"sunColour": "0.9 0.95 1",
-	"ambientColour": "0.22 0.25 0.32",
+	"sunColour": "1 0.95 0.88",
+	"ambientColour": "0.28 0.29 0.34",
 
 	"playerSpawn": "0 1.7 0",
 	"playerYaw": "0",
@@ -16,48 +16,72 @@
 	"spawnDistance": "8 14",
 	"spawnHeight": "1 3",
 
+	"grassCount": "1200",
+	"grassAreaX": "-16.3 16.3",
+	"grassAreaZ": "-2.8 16.8",
+	"grassHeight": "0.15 0.35",
+	"windStrength": "0.08",
+
+	"fogColour": "0.62 0.24 0.17",
+	"fogStart": "25",
+	"fogEnd": "170",
+
 	"objects": [
+		{ "type": "mesh", "name": "Meadow", "filename": "cube", "collider": "none",
+		  "position": "0 -0.13 0", "scale": "200 0.1 200",
+		  "colour": "0.32 0.38 0.16", "shininess": "8", "specular": "0" },
+
 		{ "type": "mesh", "name": "Floor", "filename": "cube", "collider": "box",
 		  "position": "0 -0.1 7", "scale": "16.5 0.1 10",
-		  "texture": "resources/textures/tiles/Tiles052_1K-PNG_Color.png", "uvScale": "4.4 2.67",
-		  "colour": "1 1 1", "shininess": "64", "specular": "0.3" },
+		  "texture": "resources/textures/ground/Ground104_1K-JPG_Color.jpg", "normalMap": "resources/textures/ground/Ground104_1K-JPG_NormalDX.jpg",
+		  "uvScale": "11 6.67", "colour": "1 1 1", "shininess": "16", "specular": "0.05" },
 
 		{ "type": "mesh", "name": "North wall", "filename": "cube", "collider": "box",
-		  "position": "0 3 17.25", "scale": "17 3 0.25",
-		  "texture": "resources/textures/tiles/Tiles007_1K-JPG_Color.jpg", "uvScale": "11.33 2",
-		  "colour": "0.62 0.7 0.82", "shininess": "32", "specular": "0.1" },
+		  "position": "0 0.6 17.25", "scale": "17 0.6 0.25",
+		  "texture": "resources/textures/bricks/Bricks112A_1K-JPG_Color.jpg", "normalMap": "resources/textures/bricks/Bricks112A_1K-JPG_NormalDX.jpg",
+		  "uvScale": "17 0.6", "colour": "0.9 0.85 0.8", "shininess": "16", "specular": "0.05" },
+
 		{ "type": "mesh", "name": "South wall", "filename": "cube", "collider": "box",
-		  "position": "0 3 -3.25", "scale": "17 3 0.25",
-		  "texture": "resources/textures/tiles/Tiles007_1K-JPG_Color.jpg", "uvScale": "11.33 2",
-		  "colour": "0.62 0.7 0.82", "shininess": "32", "specular": "0.1" },
+		  "position": "0 0.6 -3.25", "scale": "17 0.6 0.25",
+		  "texture": "resources/textures/bricks/Bricks112A_1K-JPG_Color.jpg", "normalMap": "resources/textures/bricks/Bricks112A_1K-JPG_NormalDX.jpg",
+		  "uvScale": "17 0.6", "colour": "0.9 0.85 0.8", "shininess": "16", "specular": "0.05" },
+
 		{ "type": "mesh", "name": "East wall", "filename": "cube", "collider": "box",
-		  "position": "16.75 3 7", "scale": "0.25 3 10",
-		  "texture": "resources/textures/tiles/Tiles007_1K-JPG_Color.jpg", "uvScale": "6.67 2",
-		  "colour": "0.58 0.66 0.78", "shininess": "32", "specular": "0.1" },
+		  "position": "16.75 0.6 7", "scale": "0.25 0.6 10",
+		  "texture": "resources/textures/bricks/Bricks112A_1K-JPG_Color.jpg", "normalMap": "resources/textures/bricks/Bricks112A_1K-JPG_NormalDX.jpg",
+		  "uvScale": "10 0.6", "colour": "0.9 0.85 0.8", "shininess": "16", "specular": "0.05" },
+
 		{ "type": "mesh", "name": "West wall", "filename": "cube", "collider": "box",
-		  "position": "-16.75 3 7", "scale": "0.25 3 10",
-		  "texture": "resources/textures/tiles/Tiles007_1K-JPG_Color.jpg", "uvScale": "6.67 2",
-		  "colour": "0.58 0.66 0.78", "shininess": "32", "specular": "0.1" },
+		  "position": "-16.75 0.6 7", "scale": "0.25 0.6 10",
+		  "texture": "resources/textures/bricks/Bricks112A_1K-JPG_Color.jpg", "normalMap": "resources/textures/bricks/Bricks112A_1K-JPG_NormalDX.jpg",
+		  "uvScale": "10 0.6", "colour": "0.9 0.85 0.8", "shininess": "16", "specular": "0.05" },
 
-		{ "type": "mesh", "name": "North roof ledge", "filename": "cube", "collider": "none",
-		  "position": "0 6.25 16", "scale": "17 0.25 1.5",
-		  "texture": "resources/textures/marble/Marble012_1K-PNG_Color.png", "uvScale": "11.33 1",
-		  "colour": "0.85 0.86 0.9", "shininess": "48", "specular": "0.2" },
-		{ "type": "mesh", "name": "South roof ledge", "filename": "cube", "collider": "none",
-		  "position": "0 6.25 -2", "scale": "17 0.25 1.5",
-		  "texture": "resources/textures/marble/Marble012_1K-PNG_Color.png", "uvScale": "11.33 1",
-		  "colour": "0.85 0.86 0.9", "shininess": "48", "specular": "0.2" },
-		{ "type": "mesh", "name": "East roof ledge", "filename": "cube", "collider": "none",
-		  "position": "15.5 6.25 7", "scale": "1.5 0.25 7.5",
-		  "texture": "resources/textures/marble/Marble012_1K-PNG_Color.png", "uvScale": "1 5",
-		  "colour": "0.85 0.86 0.9", "shininess": "48", "specular": "0.2" },
-		{ "type": "mesh", "name": "West roof ledge", "filename": "cube", "collider": "none",
-		  "position": "-15.5 6.25 7", "scale": "1.5 0.25 7.5",
-		  "texture": "resources/textures/marble/Marble012_1K-PNG_Color.png", "uvScale": "1 5",
-		  "colour": "0.85 0.86 0.9", "shininess": "48", "specular": "0.2" }
-	],
+		{ "type": "mesh", "name": "Tree 1", "filename": "resources/models/acacia_003.gem",
+		  "position": "-22 0 20", "rotation": "0 45 0", "scale": "0.012 0.012 0.012", "specular": "0" },
 
-	"colliders": [
-		{ "type": "collider", "name": "Ceiling", "position": "0 6.25 7", "scale": "17 0.25 10.5" }
+		{ "type": "mesh", "name": "Tree 2", "filename": "resources/models/acacia_003.gem",
+		  "position": "21 0 24", "rotation": "0 160 0", "scale": "0.011 0.011 0.011", "specular": "0" },
+
+		{ "type": "mesh", "name": "Tree 3", "filename": "resources/models/acacia_003.gem",
+		  "position": "0 0 30", "rotation": "0 280 0", "scale": "0.014 0.014 0.014", "specular": "0" },
+
+		{ "type": "mesh", "name": "Tree 4", "filename": "resources/models/acacia_003.gem",
+		  "position": "-26 0 4", "rotation": "0 100 0", "scale": "0.01 0.01 0.01", "specular": "0" },
+
+		{ "type": "mesh", "name": "Tree 5", "filename": "resources/models/acacia_003.gem",
+		  "position": "25 0 6", "rotation": "0 220 0", "scale": "0.012 0.012 0.012", "specular": "0" },
+
+		{ "type": "mesh", "name": "Tree 6", "filename": "resources/models/acacia_003.gem",
+		  "position": "-10 0 26", "rotation": "0 330 0", "scale": "0.009 0.009 0.009", "specular": "0" },
+
+		{ "type": "mesh", "name": "Rock 1", "filename": "cube", "collider": "none",
+		  "position": "-19 0.28 12", "rotation": "6 40 0", "scale": "1.2 0.7 0.9",
+		  "texture": "resources/textures/rock/Rock063_1K-JPG_Color.jpg", "normalMap": "resources/textures/rock/Rock063_1K-JPG_NormalDX.jpg",
+		  "uvScale": "1 1", "colour": "0.85 0.82 0.78", "shininess": "24", "specular": "0.1" },
+
+		{ "type": "mesh", "name": "Rock 2", "filename": "cube", "collider": "none",
+		  "position": "19.5 0.2 15", "rotation": "-5 140 0", "scale": "0.8 0.5 0.7",
+		  "texture": "resources/textures/rock/Rock063_1K-JPG_Color.jpg", "normalMap": "resources/textures/rock/Rock063_1K-JPG_NormalDX.jpg",
+		  "uvScale": "1 1", "colour": "0.85 0.82 0.78", "shininess": "24", "specular": "0.1" }
 	]
 }

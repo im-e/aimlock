@@ -54,6 +54,26 @@ public:
 		vertices.push_back(addVertex(p1, Vec3(0.0f, -1.0f, 0.0f), 1.0f, 0.0f));
 		vertices.push_back(addVertex(p0, Vec3(0.0f, -1.0f, 0.0f), 0.0f, 0.0f));
 
+		// Tangents, for normal mapping. The tangent is the way the texture's U (across) goes along each face.
+		// Faces are in the order front, back, left, right, top, bottom, 4 vertices each.
+		// The bitangent (the way V goes) is worked out in the pixel shader with cross(normal, tangent).
+		Vec3 faceTangents[6] = {
+			Vec3(1.0f, 0.0f, 0.0f),  // Front:  U goes from p0 to p1, along +X
+			Vec3(-1.0f, 0.0f, 0.0f), // Back:   U goes from p5 to p4, along -X
+			Vec3(0.0f, 0.0f, -1.0f), // Left:   U goes from p4 to p0, along -Z
+			Vec3(0.0f, 0.0f, 1.0f),  // Right:  U goes from p1 to p5, along +Z
+			Vec3(1.0f, 0.0f, 0.0f),  // Top:    U goes from p3 to p2, along +X
+			Vec3(1.0f, 0.0f, 0.0f)   // Bottom: U goes from p4 to p5, along +X
+		};
+		for (int face = 0; face < 6; face++)
+		{
+			for (int corner = 0; corner < 4; corner++)
+			{
+				Vec3 t = faceTangents[face];
+				vertices[face * 4 + corner].tangent = Vec4(t.x, t.y, t.z, 1.0f);
+			}
+		}
+
 		std::vector<unsigned int> indices;
 		indices.push_back(0); indices.push_back(1); indices.push_back(2);
 		indices.push_back(0); indices.push_back(2); indices.push_back(3);

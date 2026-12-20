@@ -34,16 +34,18 @@ public:
 		std::string vertexShaderStr = readFile(vsFilename);
 		std::string pixelShaderStr = readFile(psFilename);
 
+		// The file name and D3D_COMPILE_STANDARD_FILE_INCLUDE let a shader #include another file
+		// from its own folder (the lit shaders all include Lighting.hlsli)
 		ID3DBlob* status;
-		HRESULT hr = D3DCompile(vertexShaderStr.c_str(), strlen(vertexShaderStr.c_str()), NULL,
-			NULL, NULL, "VS", "vs_5_0", 0, 0, &vertexShader, &status);
+		HRESULT hr = D3DCompile(vertexShaderStr.c_str(), strlen(vertexShaderStr.c_str()), vsFilename.c_str(),
+			NULL, D3D_COMPILE_STANDARD_FILE_INCLUDE, "VS", "vs_5_0", 0, 0, &vertexShader, &status);
 		if (FAILED(hr))
 		{
 			OutputDebugStringA((char*)status->GetBufferPointer());
 		}
 
-		hr = D3DCompile(pixelShaderStr.c_str(), strlen(pixelShaderStr.c_str()), NULL, NULL,
-			NULL, "PS", "ps_5_0", 0, 0, &pixelShader, &status);
+		hr = D3DCompile(pixelShaderStr.c_str(), strlen(pixelShaderStr.c_str()), psFilename.c_str(), NULL,
+			D3D_COMPILE_STANDARD_FILE_INCLUDE, "PS", "ps_5_0", 0, 0, &pixelShader, &status);
 		if (FAILED(hr))
 		{
 			OutputDebugStringA((char*)status->GetBufferPointer());
@@ -82,7 +84,9 @@ public:
 				totalSize += bufferVariable.size;
 			}
 
-			buffer.init(core, totalSize);
+			// cbDesc.Size is the real size of the buffer, including the gaps HLSL leaves so that
+			// nothing crosses a 16 byte boundary. Adding up the variable sizes (totalSize) misses those gaps.
+			buffer.init(core, cbDesc.Size);
 			buffers.push_back(buffer);
 		}
 

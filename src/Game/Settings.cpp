@@ -54,6 +54,10 @@ bool Settings::load(std::string filename)
 		{
 			crosshair = value;
 		}
+		else if (name == "shadowMapSize")
+		{
+			shadowMapSize = std::stoi(value);
+		}
 		else
 		{
 			OutputDebugStringA(("Unknown setting: " + name + "\n").c_str());
@@ -76,6 +80,14 @@ bool Settings::load(std::string filename)
 	if (horizontalFov > 150.0f)
 	{
 		horizontalFov = 150.0f;
+	}
+	if (shadowMapSize < 256)
+	{
+		shadowMapSize = 256;
+	}
+	if (shadowMapSize > 8192)
+	{
+		shadowMapSize = 8192;
 	}
 	return true;
 }
@@ -108,7 +120,9 @@ bool Settings::save(std::string filename)
 		file << "vsync off\n\n";
 	}
 	file << "# Crosshair image, any PNG from resources/crosshairs\n";
-	file << "crosshair " << crosshair << "\n";
+	file << "crosshair " << crosshair << "\n\n";
+	file << "# Shadow map size in texels, e.g. 1024, 2048 or 4096. Restart the game after changing it.\n";
+	file << "shadowMapSize " << shadowMapSize << "\n";
 	return true;
 }
 

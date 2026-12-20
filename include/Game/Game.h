@@ -19,6 +19,8 @@
 #include "Game/Hud.h"
 #include "Game/Menu.h"
 #include "Game/ResultsBoard.h"
+#include "Game/Particles.h"
+#include "Graphics/ShadowMap.h"
 
 // Owns the window, the renderer and the scene, and runs the frame loop:
 // processMessages -> update(dt) -> render, until the player quits.
@@ -59,6 +61,12 @@ private:
 	// Puts the timer, the live accuracy and (at the end of a round) the results on the HUD
 	void addHudText();
 
+	// Counts frames, and once a second works out the average FPS and milliseconds per frame
+	void updateFpsCounter(float dt);
+
+	// Puts the FPS counter in the top left corner of the HUD (if F2 has turned it on)
+	void addFpsText();
+
 	// Platform and renderer. Members are destroyed in reverse order, so these come first.
 	Window window;
 	Core core;
@@ -96,6 +104,12 @@ private:
 
 	// The targets in the current level. Left click shoots.
 	TargetManager targets;
+
+	// Sparks that burst out of a target when it is destroyed (instanced billboards)
+	ParticleSystem particles;
+
+	// The sun's shadow map. Drawn first every frame, then read by the lit shaders.
+	ShadowMap shadowMap;
 	bool mouseWasDown = false;
 
 	// Every scenario is a 60 second round, after a 3 second countdown.
@@ -122,6 +136,24 @@ private:
 	Menu menu;
 	bool inMenu = true;
 	bool escapeWasDown = false;
+
+	// Seconds since the game started. Drives the wind in the grass shader.
+	float totalTime = 0.0f;
+
+	// FPS counter, for measuring performance. F2 shows or hides it.
+	// Frames are counted for about a second, then the average is worked out and shown until the next second is up.
+	bool showFps = false;
+	bool f2WasDown = false;
+
+	// For measuring what each feature costs: F3 turns the shadow pass on and off, F4 the grass
+	bool shadowsOn = true;
+	bool f3WasDown = false;
+	bool grassOn = true;
+	bool f4WasDown = false;
+	int framesCounted = 0;      // Frames since the last average was worked out
+	float timeCounted = 0.0f;   // Seconds those frames took
+	float averageFps = 0.0f;
+	float averageMs = 0.0f;     // Milliseconds per frame
 
 	bool running = true;
 };

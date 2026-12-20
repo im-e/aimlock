@@ -164,7 +164,9 @@
     <ClCompile Include="src\Game\Game.cpp" />
     <ClCompile Include="src\Game\GameObject.cpp" />
     <ClCompile Include="src\Game\FPSCamera.cpp" />
+    <ClCompile Include="src\Game\GrassField.cpp" />
     <ClCompile Include="src\Game\Level.cpp" />
+    <ClCompile Include="src\Game\Particles.cpp" />
     <ClCompile Include="src\Game\Targets.cpp" />
     <ClCompile Include="src\Game\Settings.cpp" />
     <ClCompile Include="src\Game\Crosshair.cpp" />
@@ -182,7 +184,9 @@
     <ClInclude Include="include\Game\Game.h" />
     <ClInclude Include="include\Game\GameObject.h" />
     <ClInclude Include="include\Game\FPSCamera.h" />
+    <ClInclude Include="include\Game\GrassField.h" />
     <ClInclude Include="include\Game\Level.h" />
+    <ClInclude Include="include\Game\Particles.h" />
     <ClInclude Include="include\Game\Targets.h" />
     <ClInclude Include="include\Game\Settings.h" />
     <ClInclude Include="include\Game\Crosshair.h" />
@@ -330,7 +334,7 @@
     <None Include="resources\levels\bounce180.aimlvl" />
     <None Include="settings.txt" />
     <None Include="resources\levels\controlsphere.aimlvl" />
-    <None Include="resources\levels\voxtargetswitch.aimlvl" />
+    <None Include="resources\levels\mimits.aimlvl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

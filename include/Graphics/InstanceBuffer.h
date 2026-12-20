@@ -14,6 +14,9 @@
 // The buffer is in an upload heap so the CPU can write new matrices every frame (targets move and spin).
 // It is split in two halves, one for each frame in flight, so we never write over matrices
 // the GPU is still reading from the previous frame.
+//
+// By default each instance is one world matrix. Something else can be stored per instance by passing its
+// size to init and using the update that takes a pointer (the particles store a position, size and colour).
 class InstanceBuffer
 {
 public:
@@ -22,10 +25,12 @@ public:
 	D3D12_VERTEX_BUFFER_VIEW view = {};
 	int maxInstances = 0;
 	int instanceCount = 0; // How many instances the last update() wrote
+	int stride = sizeof(Matrix); // Size of one instance's data in bytes
 
-	void init(Core* core, int maximumInstances)
+	void init(Core* core, int maximumInstances, int instanceSize = sizeof(Matrix))
 	{
 		maxInstances = maximumInstances;
+		stride = instanceSize;
 
 		D3D12_HEAP_PROPERTIES heapprops = {};
 		heapprops.Type = D3D12_HEAP_TYPE_UPLOAD;
@@ -33,7 +38,7 @@ public:
 		heapprops.VisibleNodeMask = 1;
 
 		D3D12_RESOURCE_DESC desc = {};
-		desc.Width = sizeof(Matrix) * maxInstances * 2; // Two halves, one per frame in flight
+		desc.Width = stride * maxInstances * 2; // Two halves, one per frame in flight
 		desc.Height = 1;
 		desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
 		desc.DepthOrArraySize = 1;
@@ -50,22 +55,33 @@ public:
 	// Copies this frame's world matrices into the buffer. Call once per frame, before draw().
 	void update(Core* core, std::vector<Matrix>& worldMatrices)
 	{
-		instanceCount = (int)worldMatrices.size();
+		if (worldMatrices.size() == 0)
+		{
+			update(core, NULL, 0);
+			return;
+		}
+		update(core, &worldMatrices[0], (int)worldMatrices.size());
+	}
+
+	// Copies count instances, each stride bytes, into this frame's half of the buffer
+	void update(Core* core, const void* data, int count)
+	{
+		instanceCount = count;
 		if (instanceCount > maxInstances)
 		{
 			instanceCount = maxInstances; // Too many, only draw as many as fit
 		}
 
 		// Use the half of the buffer that belongs to this frame
-		unsigned int offset = core->frameIndex() * maxInstances * sizeof(Matrix);
+		unsigned int offset = core->frameIndex() * maxInstances * stride;
 		if (instanceCount > 0)
 		{
-			memcpy(mappedData + offset, &worldMatrices[0], instanceCount * sizeof(Matrix));
+			memcpy(mappedData + offset, data, instanceCount * stride);
 		}
 
 		view.BufferLocation = buffer->GetGPUVirtualAddress() + offset;
-		view.StrideInBytes = sizeof(Matrix);
-		view.SizeInBytes = maxInstances * sizeof(Matrix);
+		view.StrideInBytes = stride;
+		view.SizeInBytes = maxInstances * stride;
 	}
 
 	// Draws instanceCount copies of the mesh. The shader and PSO must already be set.

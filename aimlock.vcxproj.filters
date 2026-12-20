@@ -99,6 +99,8 @@
     <ClCompile Include="src\main.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\GrassField.cpp" />
+    <ClCompile Include="src\Game\Particles.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\Core\Core.h">
@@ -215,6 +217,8 @@
     <ClInclude Include="include\External\stb_image.h">
       <Filter>include\External</Filter>
     </ClInclude>
+    <ClInclude Include="include\Game\GrassField.h" />
+    <ClInclude Include="include\Game\Particles.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="resources\shaders\AnimatedVS.hlsl">
@@ -280,7 +284,7 @@
     <None Include="resources\levels\controlsphere.aimlvl">
       <Filter>resources\levels</Filter>
     </None>
-    <None Include="resources\levels\voxtargetswitch.aimlvl">
+    <None Include="resources\levels\mimits.aimlvl">
       <Filter>resources\levels</Filter>
     </None>
   </ItemGroup>

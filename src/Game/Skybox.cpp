@@ -42,7 +42,7 @@ void Skybox::lineUpWithSun(DirectionalLight& sun)
 }
 
 void Skybox::draw(Core* core, PSOManager* psos, ShaderManager* shaders, TextureManager* textures,
-	Matrix& viewProjection, Vec3& cameraPosition)
+	Matrix& viewProjection, Vec3& cameraPosition, Vec3& fogColour)
 {
 	if (!loaded)
 	{
@@ -54,6 +54,7 @@ void Skybox::draw(Core* core, PSOManager* psos, ShaderManager* shaders, TextureM
 	shaders->updateConstantVS("Skybox", "skyVSBuffer", "W", &world);
 	shaders->updateConstantVS("Skybox", "skyVSBuffer", "VP", &viewProjection);
 	shaders->updateConstantPS("Skybox", "skyPSBuffer", "rotation", &rotation);
+	shaders->updateConstantPS("Skybox", "skyPSBuffer", "fogColour", &fogColour);
 
 	shaders->apply(core, "Skybox");
 	psos->bind(core, "Skybox");

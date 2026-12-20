@@ -142,6 +142,21 @@ public:
 		return pm;
 	}
 
+	// Orthographic projection: no perspective, so things don't get smaller with distance.
+	// Used for the sun's shadow map, because sunlight rays are parallel.
+	// width and height are the size of the box it sees (in metres), centred on the view direction.
+	// Depth goes from 0 at zNear to 1 at zFar, the same as perspective().
+	static Matrix orthographic(float width, float height, float zNear, float zFar)
+	{
+		Matrix om;
+		om.a[0][0] = 2.0f / width;
+		om.a[1][1] = 2.0f / height;
+		om.a[2][2] = 1.0f / (zFar - zNear);
+		om.a[2][3] = -zNear / (zFar - zNear);
+		om.a[3][3] = 1.0f;
+		return om;
+	}
+
 	static Matrix lookAt(const Vec3& from, const Vec3& to, const Vec3& up)
 	{
 		Vec3 dir = (to - from).normalize();

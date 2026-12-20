@@ -133,9 +133,16 @@ public:
 	void beginFrame();
 	void finishFrame();
 
+	// Copies data into a GPU resource. For a texture, texFootprint is an array with one footprint
+	// for each subresource (mip level) being copied, and numSubresources says how many there are.
 	void uploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size,
-		D3D12_RESOURCE_STATES targetState, D3D12_PLACED_SUBRESOURCE_FOOTPRINT* texFootprint = NULL);
+		D3D12_RESOURCE_STATES targetState, D3D12_PLACED_SUBRESOURCE_FOOTPRINT* texFootprint = NULL,
+		int numSubresources = 1);
 	void beginRenderPass();
+
+	// Draws to the screen again (back buffer, main depth buffer and full screen viewport),
+	// e.g. after the shadow pass has drawn into the shadow map
+	void setMainRenderTarget();
 
 	~Core();
 

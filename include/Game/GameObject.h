@@ -27,6 +27,7 @@ public:
 	// Material, used by the lit shaders
 	Vec3 colour = Vec3(1.0f, 1.0f, 1.0f); // Flat colour, or a tint if there is a texture
 	std::string textureFilename;          // Empty means no texture
+	std::string normalMapFilename;        // Empty means no normal map. Needs a texture too (drawn with LitNormalMapPS).
 	float uvScale[2] = { 1.0f, 1.0f };    // How many times the texture repeats across each face (U, V)
 	float shininess = 32.0f;
 	float specularStrength = 0.2f;
@@ -38,4 +39,7 @@ public:
 
 	void draw(Core* core, PSOManager* psos, ShaderManager* shaders, TextureManager* textures,
 		Matrix& viewProjection, DirectionalLight& sun, Vec3& cameraPosition);
+
+	// Shadow pass: draws only the object's depth into the shadow map, as the sun sees it (see ShadowMap.h)
+	void drawShadow(Core* core, PSOManager* psos, ShaderManager* shaders, Matrix& sunViewProjection);
 };

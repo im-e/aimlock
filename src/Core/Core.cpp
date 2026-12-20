@@ -178,13 +178,31 @@ void Core::init(HWND hwnd, int _width, int _height)
 	rootParameterTex.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 	parameters.push_back(rootParameterTex);
 
+	// A second texture table just for the shadow map (register t8, see ShadowMap.h and Lighting.hlsli).
+	// It is separate from the t0-t7 table so the shadow map doesn't have to sit next to every object's
+	// textures in the descriptor heap. It is bound once per frame, after the shadow pass.
+	D3D12_DESCRIPTOR_RANGE shadowRange = {};
+	shadowRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+	shadowRange.NumDescriptors = 1;
+	shadowRange.BaseShaderRegister = 8; // t8
+	shadowRange.RegisterSpace = 0;
+	shadowRange.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+	D3D12_ROOT_PARAMETER rootParameterShadow;
+	rootParameterShadow.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+	rootParameterShadow.DescriptorTable.NumDescriptorRanges = 1;
+	rootParameterShadow.DescriptorTable.pDescriptorRanges = &shadowRange;
+	rootParameterShadow.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+	parameters.push_back(rootParameterShadow);
+
 	D3D12_STATIC_SAMPLER_DESC staticSampler = {};
-	staticSampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+	// Anisotropic filtering: with mipmaps, surfaces seen at a low angle (the floor far away) would
+	// otherwise go blurry, because the mip level is picked for the most squashed direction
+	staticSampler.Filter = D3D12_FILTER_ANISOTROPIC;
 	staticSampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
 	staticSampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
 	staticSampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
 	staticSampler.MipLODBias = 0;
-	staticSampler.MaxAnisotropy = 1;
+	staticSampler.MaxAnisotropy = 8;
 	staticSampler.ComparisonFunc = D3D12_COMPARISON_FUNC_ALWAYS;
 	staticSampler.BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_BLACK;
 	staticSampler.MinLOD = 0.0f;
@@ -193,12 +211,32 @@ void Core::init(HWND hwnd, int _width, int _height)
 	staticSampler.RegisterSpace = 0;
 	staticSampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 
+	// Comparison sampler for the shadow map (register s1). Sampling it compares a depth with the depth stored
+	// in the map: 1 if the point is nearer the sun (lit), 0 if it is further (in shadow).
+	// Outside the map the border is white (depth 1, as far as possible), so there is no shadow.
+	D3D12_STATIC_SAMPLER_DESC shadowSampler = {};
+	shadowSampler.Filter = D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
+	shadowSampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
+	shadowSampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
+	shadowSampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
+	shadowSampler.MipLODBias = 0;
+	shadowSampler.MaxAnisotropy = 1;
+	shadowSampler.ComparisonFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL; // Lit if our depth <= the stored depth
+	shadowSampler.BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_WHITE;
+	shadowSampler.MinLOD = 0.0f;
+	shadowSampler.MaxLOD = 0.0f;
+	shadowSampler.ShaderRegister = 1;
+	shadowSampler.RegisterSpace = 0;
+	shadowSampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+	D3D12_STATIC_SAMPLER_DESC samplers[2] = { staticSampler, shadowSampler };
+
 	D3D12_ROOT_SIGNATURE_DESC desc = {};
 	desc.NumParameters = parameters.size();
 	desc.pParameters = &parameters[0];
 	desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-	desc.NumStaticSamplers = 1;
-	desc.pStaticSamplers = &staticSampler;
+	desc.NumStaticSamplers = 2;
+	desc.pStaticSamplers = samplers;
 	ID3DBlob* serialized;
 	ID3DBlob* error;
 	D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &error);
@@ -276,7 +314,7 @@ void Core::finishFrame()
 }
 
 void Core::uploadResource(ID3D12Resource* dstResource, const void* data, unsigned int size,
-	D3D12_RESOURCE_STATES targetState, D3D12_PLACED_SUBRESOURCE_FOOTPRINT* texFootprint)
+	D3D12_RESOURCE_STATES targetState, D3D12_PLACED_SUBRESOURCE_FOOTPRINT* texFootprint, int numSubresources)
 {
 	ID3D12Resource* uploadBuffer;
 	D3D12_HEAP_PROPERTIES heapProps = {};
@@ -301,15 +339,20 @@ void Core::uploadResource(ID3D12Resource* dstResource, const void* data, unsigne
 
 	if (texFootprint != NULL)
 	{
-		D3D12_TEXTURE_COPY_LOCATION src = {};
-		src.pResource = uploadBuffer;
-		src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-		src.PlacedFootprint = *texFootprint;
-		D3D12_TEXTURE_COPY_LOCATION dst = {};
-		dst.pResource = dstResource;
-		dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-		dst.SubresourceIndex = 0;
-		getCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+		// One copy for each subresource. A texture with mipmaps has one subresource per mip level,
+		// and texFootprint[i] says where level i is in the upload buffer.
+		for (int i = 0; i < numSubresources; i++)
+		{
+			D3D12_TEXTURE_COPY_LOCATION src = {};
+			src.pResource = uploadBuffer;
+			src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+			src.PlacedFootprint = texFootprint[i];
+			D3D12_TEXTURE_COPY_LOCATION dst = {};
+			dst.pResource = dstResource;
+			dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+			dst.SubresourceIndex = i;
+			getCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+		}
 	}
 	else
 	{
@@ -323,6 +366,18 @@ void Core::uploadResource(ID3D12Resource* dstResource, const void* data, unsigne
 	flushGraphicsQueue();
 
 	uploadBuffer->Release();
+}
+
+void Core::setMainRenderTarget()
+{
+	unsigned int frameIndex = swapchain->GetCurrentBackBufferIndex();
+	D3D12_CPU_DESCRIPTOR_HANDLE renderTargetViewHandle = backbufferHeap->GetCPUDescriptorHandleForHeapStart();
+	unsigned int renderTargetViewDescriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+	renderTargetViewHandle.ptr += frameIndex * renderTargetViewDescriptorSize;
+
+	getCommandList()->OMSetRenderTargets(1, &renderTargetViewHandle, FALSE, &dsvHandle);
+	getCommandList()->RSSetViewports(1, &viewport);
+	getCommandList()->RSSetScissorRects(1, &scissorRect);
 }
 
 void Core::beginRenderPass()

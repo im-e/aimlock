@@ -22,6 +22,10 @@ public:
 	// VSync: true waits for the monitor to refresh before showing a frame, false shows frames straight away
 	bool vsync = false;
 
+	// Width and height of the sun's shadow map in texels (e.g. 1024, 2048 or 4096). Bigger is sharper but slower.
+	// Only read when the game starts, so restart the game after changing it.
+	int shadowMapSize = 2048;
+
 	// Crosshair image (a PNG)
 	std::string crosshair = "resources/crosshairs/ZeeqPlus2.png";
 

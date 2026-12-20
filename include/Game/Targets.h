@@ -11,13 +11,14 @@
 #include "Maths/Matrix.h"
 #include "Maths/Collision.h"
 #include "Game/Level.h"
+#include "Game/Particles.h"
 
 // The three kinds of scenario. Each level's "scenario" setting picks one.
 enum ScenarioType
 {
 	SCENARIO_BOUNCE180,       // Clicking: 6-7 spheres bounce around a 180 degree field, click to destroy them
 	SCENARIO_CONTROLSPHERE,   // Tracking: one small sphere that can't be destroyed glides round in circles, hold on it
-	SCENARIO_VOXTARGETSWITCH  // Switching: 7-8 spheres drift slowly, hold on one until it dies, then switch to the next
+	SCENARIO_MIMITS           // Switching: 7-8 spheres drift slowly, hold on one until it dies, then switch to the next
 };
 
 // One target sphere
@@ -28,7 +29,7 @@ public:
 	Vec3 velocity;
 	float radius = 0.35f;
 
-	// VoxTargetSwitch: how much tracking it can take, in seconds, and where it spawned (it drifts around here)
+	// mimiTS: how much tracking it can take, in seconds, and where it spawned (it drifts around here)
 	float health = 1.0f;
 	Vec3 home;
 
@@ -68,6 +69,10 @@ public:
 
 	Vec3 colour = Vec3(1.0f, 0.25f, 0.2f); // Bright red so targets stand out
 
+	// Where the hit sparks go. The Game owns the particle system and sets this after init.
+	// When a target is destroyed it bursts into sparks here.
+	ParticleSystem* particles = nullptr;
+
 	// Loads the instanced shader and makes the instance buffer. sphereMesh is the shared sphere (radius 1).
 	void init(Core* core, PSOManager* psos, ShaderManager* shaders, Mesh* sphereMesh);
 
@@ -85,7 +90,7 @@ public:
 	// Clicking: hits out of shots. Tracking and switching: time on a target out of the time the mouse was held.
 	float getAccuracy();
 
-	// Score for the round. Bounce180 and VoxTargetSwitch: kills. Controlsphere: 100 points for each second on target.
+	// Score for the round. Bounce180 and mimiTS: kills. Controlsphere: 100 points for each second on target.
 	int getScore();
 
 	// The scenario's name to show on screen, e.g. "Bounce180"
@@ -95,12 +100,16 @@ public:
 	void shoot(Ray ray);
 
 	// Tracking: call every frame. While mouseHeld is true, time on target is counted and, in
-	// VoxTargetSwitch, the target being aimed at loses health.
+	// mimiTS, the target being aimed at loses health.
 	void track(Ray ray, bool mouseHeld, float dt);
 
 	// Draws every target in one instanced draw call
 	void draw(Core* core, PSOManager* psos, ShaderManager* shaders,
 		Matrix& viewProjection, DirectionalLight& sun, Vec3& cameraPosition);
+
+	// Shadow pass: draws every target into the shadow map in one instanced draw call, so they cast
+	// shadows on the floor (which also helps judge how high a bouncing target is)
+	void drawShadow(Core* core, PSOManager* psos, ShaderManager* shaders, Matrix& sunViewProjection);
 
 private:
 	Mesh* mesh = nullptr;
@@ -109,6 +118,9 @@ private:
 	bool wasHeld = false;
 
 	void spawnTarget();
+
+	// Sparks where a target was destroyed (does nothing if particles hasn't been set)
+	void burstAt(Vec3 position);
 
 	// Movement for each scenario
 	void updateBounce(Target& target, float dt);

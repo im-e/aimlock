@@ -22,6 +22,7 @@ struct GlyphInfo
 	int boxWidth = 0;     // Size of the letter's box in the picture (the letter plus some padding all round)
 	int boxHeight = 0;
 	int advance = 0;      // How far to move along after drawing this letter
+	int overhangLeft = 0; // How far the letter sticks out to the left of where it starts (e.g. the tail of a j)
 };
 
 // A TTF font drawn into a texture at one size.

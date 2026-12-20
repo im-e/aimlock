@@ -45,10 +45,32 @@ void GameObject::draw(Core* core, PSOManager* psos, ShaderManager* shaders, Text
 	shaders->apply(core, shaderName);
 	psos->bind(core, shaderName);
 
-	if (textureFilename != "")
+	if (textureFilename != "" && normalMapFilename != "")
+	{
+		// Normal mapped: the colour texture and normal map sit side by side in the heap (t0 and t1),
+		// so pointing the table at the colour texture binds both
+		shaders->updateTexturePS(core, shaderName, "tex", textures->findPair(textureFilename, normalMapFilename));
+	}
+	else if (textureFilename != "")
 	{
 		shaders->updateTexturePS(core, shaderName, "tex", textures->find(textureFilename));
 	}
 
+	mesh->draw(core);
+}
+
+void GameObject::drawShadow(Core* core, PSOManager* psos, ShaderManager* shaders, Matrix& sunViewProjection)
+{
+	if (mesh == nullptr)
+	{
+		return;
+	}
+
+	// Same world matrix as the normal draw, but seen from the sun. No textures or lighting, only depth.
+	Matrix world = getWorldMatrix();
+	shaders->updateConstantVS("Shadow", "shadowBuffer", "W", &world);
+	shaders->updateConstantVS("Shadow", "shadowBuffer", "VP", &sunViewProjection);
+	shaders->apply(core, "Shadow");
+	psos->bind(core, "Shadow");
 	mesh->draw(core);
 }

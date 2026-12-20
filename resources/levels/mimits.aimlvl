@@ -1,0 +1,98 @@
+{
+	"name": "mimiTS Garden",
+	"scenario": "mimiTS",
+
+	"sunDirection": "0.6 -0.8 0.5",
+	"sunColour": "1 0.86 0.68",
+	"ambientColour": "0.3 0.27 0.3",
+
+	"playerSpawn": "0 1.7 -13",
+	"playerYaw": "0",
+
+	"targetCount": "7",
+	"targetCountMax": "8",
+	"targetSize": "0.28",
+	"targetHealth": "0.15",
+	"spawnAngle": "120",
+	"spawnDistance": "9 16",
+	"spawnHeight": "1 4",
+
+	"grassCount": "3000",
+	"grassAreaX": "-15.8 15.8",
+	"grassAreaZ": "-13.8 13.8",
+	"grassHeight": "0.3 0.6",
+	"windStrength": "0.12",
+
+	"fogColour": "0.62 0.24 0.17",
+	"fogStart": "25",
+	"fogEnd": "170",
+
+	"objects": [
+		{ "type": "mesh", "name": "Meadow", "filename": "cube", "collider": "none",
+		  "position": "0 -0.13 0", "scale": "200 0.1 200",
+		  "colour": "0.3 0.4 0.15", "shininess": "8", "specular": "0" },
+
+		{ "type": "mesh", "name": "Floor", "filename": "cube", "collider": "box",
+		  "position": "0 -0.1 0", "scale": "16 0.1 14",
+		  "texture": "resources/textures/grass/Grass004_1K-JPG_Color.jpg", "normalMap": "resources/textures/grass/Grass004_1K-JPG_NormalDX.jpg",
+		  "uvScale": "10.67 9.33", "colour": "1 1 1", "shininess": "16", "specular": "0.05" },
+
+		{ "type": "mesh", "name": "North wall", "filename": "cube", "collider": "box",
+		  "position": "0 2 14.25", "scale": "16.5 2 0.25",
+		  "texture": "resources/textures/bricks/Bricks112A_1K-JPG_Color.jpg", "normalMap": "resources/textures/bricks/Bricks112A_1K-JPG_NormalDX.jpg",
+		  "uvScale": "16.5 2", "colour": "0.95 0.88 0.82", "shininess": "16", "specular": "0.05" },
+
+		{ "type": "mesh", "name": "South wall", "filename": "cube", "collider": "box",
+		  "position": "0 0.6 -14.25", "scale": "16.5 0.6 0.25",
+		  "texture": "resources/textures/bricks/Bricks112A_1K-JPG_Color.jpg", "normalMap": "resources/textures/bricks/Bricks112A_1K-JPG_NormalDX.jpg",
+		  "uvScale": "16.5 0.6", "colour": "0.95 0.88 0.82", "shininess": "16", "specular": "0.05" },
+
+		{ "type": "mesh", "name": "East wall", "filename": "cube", "collider": "box",
+		  "position": "16.25 0.6 0", "scale": "0.25 0.6 14",
+		  "texture": "resources/textures/bricks/Bricks112A_1K-JPG_Color.jpg", "normalMap": "resources/textures/bricks/Bricks112A_1K-JPG_NormalDX.jpg",
+		  "uvScale": "14 0.6", "colour": "0.95 0.88 0.82", "shininess": "16", "specular": "0.05" },
+
+		{ "type": "mesh", "name": "West wall", "filename": "cube", "collider": "box",
+		  "position": "-16.25 0.6 0", "scale": "0.25 0.6 14",
+		  "texture": "resources/textures/bricks/Bricks112A_1K-JPG_Color.jpg", "normalMap": "resources/textures/bricks/Bricks112A_1K-JPG_NormalDX.jpg",
+		  "uvScale": "14 0.6", "colour": "0.95 0.88 0.82", "shininess": "16", "specular": "0.05" },
+
+		{ "type": "mesh", "name": "Pillar 1", "filename": "cube", "collider": "box",
+		  "position": "-16.25 0.8 -14.25", "scale": "0.45 0.8 0.45",
+		  "texture": "resources/textures/bricks/Bricks112A_1K-JPG_Color.jpg", "normalMap": "resources/textures/bricks/Bricks112A_1K-JPG_NormalDX.jpg",
+		  "uvScale": "0.9 0.8", "colour": "0.95 0.88 0.82", "shininess": "16", "specular": "0.05" },
+
+		{ "type": "mesh", "name": "Pillar 2", "filename": "cube", "collider": "box",
+		  "position": "16.25 0.8 -14.25", "scale": "0.45 0.8 0.45",
+		  "texture": "resources/textures/bricks/Bricks112A_1K-JPG_Color.jpg", "normalMap": "resources/textures/bricks/Bricks112A_1K-JPG_NormalDX.jpg",
+		  "uvScale": "0.9 0.8", "colour": "0.95 0.88 0.82", "shininess": "16", "specular": "0.05" },
+
+		{ "type": "mesh", "name": "Tree", "filename": "resources/models/acacia_003.gem",
+		  "position": "-12 0 10", "rotation": "0 0 0", "scale": "0.01 0.01 0.01", "specular": "0" },
+
+		{ "type": "mesh", "name": "Tree 2", "filename": "resources/models/acacia_003.gem",
+		  "position": "11 0 11", "rotation": "0 130 0", "scale": "0.008 0.008 0.008", "specular": "0" },
+
+		{ "type": "mesh", "name": "Tree 3", "filename": "resources/models/acacia_003.gem",
+		  "position": "-22 0 22", "rotation": "0 60 0", "scale": "0.013 0.013 0.013", "specular": "0" },
+
+		{ "type": "mesh", "name": "Tree 4", "filename": "resources/models/acacia_003.gem",
+		  "position": "20 0 24", "rotation": "0 200 0", "scale": "0.012 0.012 0.012", "specular": "0" },
+
+		{ "type": "mesh", "name": "Tree 5", "filename": "resources/models/acacia_003.gem",
+		  "position": "-27 0 0", "rotation": "0 300 0", "scale": "0.011 0.011 0.011", "specular": "0" },
+
+		{ "type": "mesh", "name": "Tree 6", "filename": "resources/models/acacia_003.gem",
+		  "position": "26 0 -4", "rotation": "0 20 0", "scale": "0.01 0.01 0.01", "specular": "0" },
+
+		{ "type": "mesh", "name": "Rock 1", "filename": "cube", "collider": "none",
+		  "position": "-13.5 0.24 4", "rotation": "6 25 0", "scale": "0.9 0.6 0.7",
+		  "texture": "resources/textures/rock/Rock063_1K-JPG_Color.jpg", "normalMap": "resources/textures/rock/Rock063_1K-JPG_NormalDX.jpg",
+		  "uvScale": "1 1", "colour": "0.85 0.82 0.78", "shininess": "24", "specular": "0.1" },
+
+		{ "type": "mesh", "name": "Rock 2", "filename": "cube", "collider": "none",
+		  "position": "14 0.18 -6", "rotation": "-4 150 0", "scale": "0.7 0.45 0.6",
+		  "texture": "resources/textures/rock/Rock063_1K-JPG_Color.jpg", "normalMap": "resources/textures/rock/Rock063_1K-JPG_NormalDX.jpg",
+		  "uvScale": "1 1", "colour": "0.85 0.82 0.78", "shininess": "24", "specular": "0.1" }
+	]
+}

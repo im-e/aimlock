@@ -66,9 +66,8 @@ MenuAction Menu::updateTitle(Hud& hud)
 	float centreX = width / 2.0f;
 
 	// The game's name, big, with a red line under it
-	hud.addTextCentred("AIMLOCK", centreX, 150.0f, TITLE_TEXT);
+	hud.addTextCentred("Aimlock", centreX, 150.0f, TITLE_TEXT);
 	hud.addPanel(centreX - 300.0f, 470.0f, 600.0f, 6.0f, ACCENT_COLOUR[0], ACCENT_COLOUR[1], ACCENT_COLOUR[2], ACCENT_COLOUR[3]);
-	hud.addTextCentred("aim trainer", centreX, 490.0f, SMALL_TEXT);
 
 	// Three buttons, one under the other
 	float buttonWidth = 480.0f;

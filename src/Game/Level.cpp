@@ -143,6 +143,9 @@ bool Level::load(Core* core, PSOManager* psos, ShaderManager* shaders, TextureMa
 	shaders->load(core, "LitTextured", "resources/shaders/LitVS.hlsl", "resources/shaders/LitTexturedPS.hlsl");
 	psos->createPSO(core, "LitTextured", shaders->find("LitTextured")->vertexShader,
 		shaders->find("LitTextured")->pixelShader, cubeMesh->inputLayoutDesc);
+	shaders->load(core, "LitNormalMap", "resources/shaders/LitVS.hlsl", "resources/shaders/LitNormalMapPS.hlsl");
+	psos->createPSO(core, "LitNormalMap", shaders->find("LitNormalMap")->vertexShader,
+		shaders->find("LitNormalMap")->pixelShader, cubeMesh->inputLayoutDesc);
 
 	GEMLoader::GEMScene scene;
 	scene.load(filename);
@@ -162,6 +165,31 @@ bool Level::load(Core* core, PSOManager* psos, ShaderManager* shaders, TextureMa
 	spawnAngle = readFloat(scene.findProperty("spawnAngle"), spawnAngle);
 	readMinMax(scene.findProperty("spawnDistance"), spawnDistanceMin, spawnDistanceMax);
 	readMinMax(scene.findProperty("spawnHeight"), spawnHeightMin, spawnHeightMax);
+
+	// Distance fog (see applyFog in Lighting.hlsli). The defaults are in Light.h.
+	sun.fogColour = readVec3(scene.findProperty("fogColour"), sun.fogColour);
+	sun.fogStart = readFloat(scene.findProperty("fogStart"), sun.fogStart);
+	sun.fogEnd = readFloat(scene.findProperty("fogEnd"), sun.fogEnd);
+
+	// The area the sun's shadow map covers (see ShadowMap.h)
+	shadowCentre = readVec3(scene.findProperty("shadowCentre"), shadowCentre);
+	shadowSize = readFloat(scene.findProperty("shadowSize"), shadowSize);
+
+	// Grass. None unless the level asks for it with grassCount.
+	int grassCount = (int)readFloat(scene.findProperty("grassCount"), 0.0f);
+	float grassMinX = -10.0f;
+	float grassMaxX = 10.0f;
+	float grassMinZ = -10.0f;
+	float grassMaxZ = 10.0f;
+	float grassMinHeight = 0.3f;
+	float grassMaxHeight = 0.6f;
+	readMinMax(scene.findProperty("grassAreaX"), grassMinX, grassMaxX);
+	readMinMax(scene.findProperty("grassAreaZ"), grassMinZ, grassMaxZ);
+	readMinMax(scene.findProperty("grassHeight"), grassMinHeight, grassMaxHeight);
+	grass.windStrength = readFloat(scene.findProperty("windStrength"), grass.windStrength);
+	std::string grassTexture = readString(scene.findProperty("grassTexture"), "resources/textures/grass/grass_blades.png");
+	grass.init(core, psos, shaders, textures, grassTexture, grassCount,
+		grassMinX, grassMaxX, grassMinZ, grassMaxZ, grassMinHeight, grassMaxHeight);
 
 	// Instances
 	for (int i = 0; i < scene.instances.size(); i++)
@@ -213,11 +241,26 @@ void Level::addMesh(Core* core, TextureManager* textures, Mesh* cubeMesh, GEMLoa
 		texture = "";
 	}
 
+	// Normal map, only used along with a texture
+	std::string normalMap = readString(instance.material.find("normalMap"), "");
+	if (normalMap != "" && (texture == "" || !fileExists(normalMap)))
+	{
+		OutputDebugStringA(("Level: can't use normal map " + normalMap + " (missing file, or no texture)\n").c_str());
+		normalMap = "";
+	}
+
 	if (instance.meshFilename == "cube")
 	{
 		object.mesh = cubeMesh;
 		object.textureFilename = texture;
-		if (texture != "")
+		if (normalMap != "")
+		{
+			// Colour and normal map side by side in the heap, drawn with the normal mapping shader
+			textures->loadPair(core, texture, normalMap);
+			object.normalMapFilename = normalMap;
+			object.shaderName = "LitNormalMap";
+		}
+		else if (texture != "")
 		{
 			textures->load(core, texture);
 			object.shaderName = "LitTextured";

@@ -13,6 +13,7 @@
 #include "Maths/Vec3.h"
 #include "Maths/Collision.h"
 #include "Game/GameObject.h"
+#include "Game/GrassField.h"
 
 // An axis aligned box that blocks things (walls, the floor, the ceiling).
 // Shots stop at the first collider they hit.
@@ -36,11 +37,16 @@ public:
 // A .aimlvl file is JSON, read with GEMLoader's GEMScene. Top level values (not lists) are level settings:
 //   "name", "scenario", "sunDirection", "sunColour", "ambientColour", "playerSpawn", "playerYaw",
 //   "targetCount", "targetCountMax", "targetSize", "targetHealth",
-//   "spawnAngle", "spawnDistance" ("min max"), "spawnHeight" ("min max")
+//   "spawnAngle", "spawnDistance" ("min max"), "spawnHeight" ("min max"),
+//   "grassCount", "grassAreaX" ("min max"), "grassAreaZ" ("min max"), "grassHeight" ("min max"),
+//   "grassTexture", "windStrength",
+//   "fogColour" (linear RGB), "fogStart", "fogEnd" (metres from the camera),
+//   "shadowCentre", "shadowSize" (the square the sun's shadow map covers: centre, and half its width in metres)
 // Every list in the file is a list of instances. Each instance has a "type":
 //   "mesh"      - something to draw. "filename" is "cube" or a path to a .gem model.
 //                 Optional: "name", "position", "rotation" (degrees), "scale", "colour", "texture",
-//                 "uvScale", "shininess", "specular", "collider" ("box" or "none")
+//                 "uvScale", "shininess", "specular", "collider" ("box" or "none"),
+//                 "normalMap" (a _NormalDX image, needs "texture" too; turns on normal mapping)
 //   "collider"  - an invisible box that blocks things. "position" is the centre, "scale" is the half size.
 // Vectors are written as strings of numbers separated by spaces, e.g. "0 1.7 -10",
 // because GEMScene only keeps single values for instance properties, not lists.
@@ -67,6 +73,14 @@ public:
 	float spawnDistanceMax = 12.0f;
 	float spawnHeightMin = 1.0f;    // Metres above the floor
 	float spawnHeightMax = 4.0f;
+
+	// Shadow mapping: the shadow map covers a square shadowSize metres each way from shadowCentre.
+	// Smaller is sharper (each shadow map texel covers less ground) but shadows stop at its edge.
+	Vec3 shadowCentre = Vec3(0.0f, 0.0f, 8.0f);
+	float shadowSize = 34.0f;
+
+	// Swaying, alpha tested, instanced grass. Planted over the grassArea rectangle when the level loads.
+	GrassField grass;
 
 	std::vector<GameObject> objects;
 	std::vector<BoxCollider> colliders;
